@@ -23,6 +23,9 @@ describe("isNameMatchStrong — OPS-Console alias 확장 (GAS 원본 외)", () =
   it("한양MBA 입금 ↔ 한양대학교 미수 매칭 (숙명MBA와 동일 패턴)", () => {
     expect(isNameMatchStrong("한양대학교", "한양MBA")).toBe(true);
   });
+  it("숙명경전원 입금 ↔ 숙명여자대학교 미수 매칭 (이화경전원과 동일 패턴, 2026-12-01)", () => {
+    expect(isNameMatchStrong("숙명여자대학교", "숙명경전원")).toBe(true);
+  });
 });
 
 describe("isNameMatchStrong — extraAliases (런타임 학습)", () => {
