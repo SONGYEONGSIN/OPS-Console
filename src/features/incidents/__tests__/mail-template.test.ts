@@ -84,6 +84,23 @@ describe("buildIncidentMailHtml", () => {
     expect(html).not.toContain("<script>alert('x')</script>");
     expect(html).toContain("&lt;script&gt;");
   });
+
+  it("본문 칸 줄바꿈을 <br> 로 살리고 pre-wrap 에 기대지 않는다 (Outlook)", () => {
+    const html = buildIncidentMailHtml({
+      ...baseInput,
+      causeSummary: "1. 첫 줄\r\n   - 들여쓴 줄\r\n2. 셋째 줄",
+    });
+    expect(html).toContain(
+      "1. 첫 줄<br>&nbsp;&nbsp;&nbsp;- 들여쓴 줄<br>2. 셋째 줄",
+    );
+    expect(html).not.toContain("pre-wrap");
+  });
+
+  it("본문 칸의 & 는 한 번만 escape 된다", () => {
+    const html = buildIncidentMailHtml({ ...baseInput, causeSummary: "A & B" });
+    expect(html).toContain("A &amp; B");
+    expect(html).not.toContain("&amp;amp;");
+  });
 });
 
 describe("escapeHtml", () => {

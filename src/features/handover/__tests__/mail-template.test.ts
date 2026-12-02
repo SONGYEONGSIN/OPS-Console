@@ -106,4 +106,19 @@ describe("handover mail template", () => {
     expect(h).not.toContain("<script>alert");
     expect(h).toContain("&lt;script&gt;");
   });
+
+  it("html — 인계 메모 줄바꿈을 <br> 로 살리고 pre-wrap 에 기대지 않는다 (Outlook)", () => {
+    const h = buildHandoverMailHtml({
+      ...base,
+      notes: "첫 줄\r\n  들여쓴 줄\r\n셋째 줄",
+    });
+    expect(h).toContain("첫 줄<br>&nbsp;&nbsp;들여쓴 줄<br>셋째 줄");
+    expect(h).not.toContain("pre-wrap");
+  });
+
+  it("html — 인계 메모의 & 는 한 번만 escape 된다", () => {
+    const h = buildHandoverMailHtml({ ...base, notes: "A & B" });
+    expect(h).toContain("A &amp; B");
+    expect(h).not.toContain("&amp;amp;");
+  });
 });

@@ -1,4 +1,5 @@
 import { brandLogoImg } from "@/lib/mail/brand-logo";
+import { plainTextToMailHtml } from "@/lib/mail/plain-text-html";
 import { type HandoverFieldKey } from "./categories";
 
 /** 인수인계 내용 데이터 — 첨부 HTML 문서(html-document) 렌더에 사용. */
@@ -66,7 +67,7 @@ export function buildHandoverMailHtml(input: HandoverMailInput): string {
     ? `
     <div style="margin-top:20px;padding:12px;border-left:3px solid #b8331e;">
       <div style="font-size:12px;color:#666;margin-bottom:4px;">인계 메모</div>
-      <div style="font-size:13px;line-height:1.6;white-space:pre-wrap;">${escapeHtml(input.notes)}</div>
+      <div style="font-size:13px;line-height:1.6;">${plainTextToMailHtml(input.notes)}</div>
     </div>`
     : "";
 

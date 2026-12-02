@@ -219,4 +219,31 @@ describe("buildBackupMailHtml", () => {
     expect(html).not.toContain("<script>alert(1)</script>");
     expect(html).toContain("&lt;script&gt;");
   });
+
+  it("공통 메모 줄바꿈·들여쓰기를 <br>·&nbsp; 로 살리고 pre-wrap 에 기대지 않는다 (Outlook)", () => {
+    const html = buildBackupMailHtml({
+      ...baseInput,
+      summaryMd:
+        "1. 오전정산 부탁드립니다.\r\n   * 금요일은 휴무\r\n2. 세금계산서",
+    });
+    expect(html).toContain(
+      "1. 오전정산 부탁드립니다.<br>&nbsp;&nbsp;&nbsp;* 금요일은 휴무<br>2. 세금계산서",
+    );
+    expect(html).not.toContain("pre-wrap");
+  });
+
+  it("공통 메모의 & 는 한 번만 escape 된다", () => {
+    const html = buildBackupMailHtml({ ...baseInput, summaryMd: "A & B" });
+    expect(html).toContain("A &amp; B");
+    expect(html).not.toContain("&amp;amp;");
+  });
+
+  it("서비스 메모 줄바꿈을 <br> 로 살리고 pre-wrap 에 기대지 않는다", () => {
+    const html = buildBackupMailHtml({
+      ...baseInput,
+      services: [{ ...serviceA, note_md: "첫 줄\n둘째 줄" }],
+    });
+    expect(html).toContain("첫 줄<br>둘째 줄");
+    expect(html).not.toContain("pre-wrap");
+  });
 });

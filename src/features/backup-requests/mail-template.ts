@@ -1,5 +1,6 @@
 import type { ServiceDetail } from "./schemas";
 import { brandLogoImg } from "@/lib/mail/brand-logo";
+import { plainTextToMailHtml } from "@/lib/mail/plain-text-html";
 
 export type BackupMailInput = {
   requesterName: string;
@@ -74,7 +75,7 @@ function serviceCardHtml(s: ServiceDetail): string {
       ? `<div style="margin-top:6px;"><span style="font-size:11px;color:#666;">연락처:</span> ${contactChipsHtml(s.contacts)}</div>`
       : "";
   const noteBlock = s.note_md
-    ? `<div style="margin-top:6px;font-size:12px;color:#444;border-left:2px solid #b8331e;padding:2px 10px;white-space:pre-wrap;">${escapeHtml(s.note_md)}</div>`
+    ? `<div style="margin-top:6px;font-size:12px;color:#444;border-left:2px solid #b8331e;padding:2px 10px;">${plainTextToMailHtml(s.note_md)}</div>`
     : "";
   return `<div style="border:1px solid #eee;padding:10px 12px;margin-bottom:8px;">${header}${contactsBlock}${noteBlock}</div>`;
 }
@@ -151,7 +152,7 @@ export function buildBackupMailHtml(input: BackupMailInput): string {
 
     <div style="margin-bottom:20px;">
       <p style="font-size:11px;color:#b8331e;letter-spacing:1px;margin:0 0 8px 0;font-weight:bold;">공통 메모</p>
-      <div style="border-left:3px solid #b8331e;padding:6px 12px;font-size:14px;line-height:1.6;white-space:pre-wrap;">${escapeHtml(input.summaryMd)}</div>
+      <div style="border-left:3px solid #b8331e;padding:6px 12px;font-size:14px;line-height:1.6;">${plainTextToMailHtml(input.summaryMd)}</div>
     </div>
 
     <div style="margin-bottom:20px;">
