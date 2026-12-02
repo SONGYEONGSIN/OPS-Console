@@ -1,4 +1,5 @@
 import { brandLogoImg } from "@/lib/mail/brand-logo";
+import { plainTextToMailHtml } from "@/lib/mail/plain-text-html";
 
 export type IncidentMailInput = {
   year: number;
@@ -48,7 +49,7 @@ export function buildIncidentMailSubject(input: IncidentMailInput): string {
 
 function bodySection(label: string, value: string | null): string {
   const inner = value
-    ? `<div style="border-left:3px solid #b8331e;padding:6px 12px;font-size:14px;line-height:1.6;white-space:pre-wrap;">${escapeHtml(value)}</div>`
+    ? `<div style="border-left:3px solid #b8331e;padding:6px 12px;font-size:14px;line-height:1.6;">${plainTextToMailHtml(value)}</div>`
     : `<div style="font-size:12px;color:#999999;">(작성된 내용 없음)</div>`;
   return `<div style="margin-bottom:18px;">
       <p style="font-size:11px;color:#b8331e;letter-spacing:1px;margin:0 0 8px 0;font-weight:bold;">${escapeHtml(label)}</p>
