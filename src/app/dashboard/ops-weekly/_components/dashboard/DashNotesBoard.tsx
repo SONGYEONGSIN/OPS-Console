@@ -223,7 +223,7 @@ export function DashNotesBoard(props: Props) {
       className="flex flex-col gap-4 border border-line-soft bg-situation-bg p-4"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-bold text-ink">특이사항</h3>
+        <h2 className="text-sm font-bold text-ink">특이사항</h2>
         {all === null ? <WeekToggle week={week} onChange={setWeek} /> : null}
       </div>
       {all !== null ? (

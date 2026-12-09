@@ -15,6 +15,7 @@ import { shiftWeek, weekOf, type WeekRef } from "@/features/ops-weekly/week";
 import { PageHeader } from "../_components/page-header/PageHeader";
 import { findSidebarMeta } from "../_data";
 import { resolvePageMeta } from "../_data/page-meta-derive";
+import { DashboardView } from "./_components/dashboard/DashboardView";
 import { ReportView } from "./_components/ReportView";
 import { ManageTab } from "./_components/ManageTab";
 import { StatusTab } from "./_components/StatusTab";
@@ -89,7 +90,16 @@ function otherOpOf(view: Week): string | null {
   return viewed !== null && view.allByDefault ? MINE_OP : null;
 }
 
-function WeekBody({ view, path }: { view: Week; path: string }) {
+function WeekBody({
+  view,
+  path,
+  dashboard,
+}: {
+  view: Week;
+  path: string;
+  /** 대시보드 메뉴(v3) — 보고서 쪽 본문을 한 장짜리 대시보드로 그린다 */
+  dashboard: boolean;
+}) {
   const { tab, viewed } = view;
   const { snapshot, detail, report } = view;
   if (
@@ -152,6 +162,17 @@ function WeekBody({ view, path }: { view: Week; path: string }) {
         op: viewed?.email ?? "",
         tab: "report",
       });
+      if (dashboard) {
+        return (
+          <DashboardView
+            key={reportKey}
+            view={view}
+            snapshot={snapshot}
+            detail={detail}
+            path={path}
+          />
+        );
+      }
       return (
         <ReportView
           key={reportKey}
@@ -301,7 +322,7 @@ function WeekView({
           </StickyKpiBar>
         ) : null}
         {showKpi &&
-        variant !== "v1" &&
+        variant === "v2" &&
         view.snapshot !== null &&
         view.detail !== null ? (
           <StickyKpiBar>
@@ -318,7 +339,7 @@ function WeekView({
             />
           </StickyKpiBar>
         ) : null}
-        <WeekBody view={view} path={path} />
+        <WeekBody view={view} path={path} dashboard={variant === "v3"} />
       </PendingSavesProvider>
     </OpsPathProvider>
   );
