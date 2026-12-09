@@ -55,3 +55,20 @@ describe("주간업무보고(신규) 메뉴 등록", () => {
     );
   });
 });
+
+describe("주간업무보고(대시보드) 메뉴 등록", () => {
+  it("'분석 & 보고' 묶음에 주간업무보고(신규) 바로 아래, 관리자 전용", () => {
+    const g = group("분석 & 보고");
+    const slugs = g.items.map((i) => i.slug);
+    expect(slugs.indexOf("ops-weekly-v3")).toBe(
+      slugs.indexOf("ops-weekly-v2") + 1,
+    );
+    const item = g.items.find((i) => i.slug === "ops-weekly-v3");
+    expect(item?.label).toBe("주간업무보고(대시보드)");
+    expect(item?.adminOnly).toBe(true);
+    expect(ADMIN_ONLY_MENU_SLUGS.has("ops-weekly-v3")).toBe(true);
+    expect(PAGE_META["ops-weekly-v3"]?.headline.title).toBe(
+      "주간업무보고(대시보드)",
+    );
+  });
+});

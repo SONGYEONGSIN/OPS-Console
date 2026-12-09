@@ -7,12 +7,15 @@ import {
   OPS_WEEKLY_SLUG,
   OPS_WEEKLY_V2_PATH,
   OPS_WEEKLY_V2_SLUG,
+  OPS_WEEKLY_V3_PATH,
+  OPS_WEEKLY_V3_SLUG,
 } from "@/features/ops-weekly/constants";
 import { dutyNameOf } from "@/features/ops-weekly/overview";
 import { shiftWeek, weekOf, type WeekRef } from "@/features/ops-weekly/week";
 import { PageHeader } from "../_components/page-header/PageHeader";
 import { findSidebarMeta } from "../_data";
 import { resolvePageMeta } from "../_data/page-meta-derive";
+import { DashboardView } from "./_components/dashboard/DashboardView";
 import { ReportView } from "./_components/ReportView";
 import { ManageTab } from "./_components/ManageTab";
 import { StatusTab } from "./_components/StatusTab";
@@ -58,13 +61,15 @@ const TAB_TITLE: Record<OpsTab, string> = {
 type Week = OpsWeeklyWeekView;
 
 /**
- * 화면 판 — `v1` 은 기존 주간업무보고, `v2` 는 새 화면 메뉴(관리자 전용, 운영리포트형 머리·카드 8장).
+ * 화면 판 — `v1` 은 기존 주간업무보고, `v2` 는 새 화면 메뉴(관리자 전용, 운영리포트형 머리·카드 8장),
+ * `v3` 는 대시보드 메뉴(관리자 전용, v2 머리 + 한 장짜리 본문).
  * 데이터·권한·본문은 같고 머리와 카드만 다르다. 링크가 자기 메뉴에 머물도록 주소를 판마다 갖는다.
  */
-export type OpsWeeklyVariant = "v1" | "v2";
+export type OpsWeeklyVariant = "v1" | "v2" | "v3";
 const VARIANT: Record<OpsWeeklyVariant, { slug: string; path: string }> = {
   v1: { slug: OPS_WEEKLY_SLUG, path: OPS_WEEKLY_PATH },
   v2: { slug: OPS_WEEKLY_V2_SLUG, path: OPS_WEEKLY_V2_PATH },
+  v3: { slug: OPS_WEEKLY_V3_SLUG, path: OPS_WEEKLY_V3_PATH },
 };
 
 /** 구분(개발/테스트)이 안 된 건수 — 뺀 건은 세지 않는다. */
@@ -85,7 +90,16 @@ function otherOpOf(view: Week): string | null {
   return viewed !== null && view.allByDefault ? MINE_OP : null;
 }
 
-function WeekBody({ view, path }: { view: Week; path: string }) {
+function WeekBody({
+  view,
+  path,
+  dashboard,
+}: {
+  view: Week;
+  path: string;
+  /** 대시보드 메뉴(v3) — 보고서 쪽 본문을 한 장짜리 대시보드로 그린다 */
+  dashboard: boolean;
+}) {
   const { tab, viewed } = view;
   const { snapshot, detail, report } = view;
   if (
@@ -148,6 +162,17 @@ function WeekBody({ view, path }: { view: Week; path: string }) {
         op: viewed?.email ?? "",
         tab: "report",
       });
+      if (dashboard) {
+        return (
+          <DashboardView
+            key={reportKey}
+            view={view}
+            snapshot={snapshot}
+            detail={detail}
+            path={path}
+          />
+        );
+      }
       return (
         <ReportView
           key={reportKey}
@@ -246,7 +271,7 @@ function WeekView({
             tabs={buildRoleTabs({ weekStart, roles: view.roles, path })}
           />
         ) : null}
-        {variant === "v2" ? (
+        {variant !== "v1" ? (
           <WeekHeaderV2
             weekRef={weekRef}
             showReportState={headerProps.showReportState}
@@ -314,7 +339,7 @@ function WeekView({
             />
           </StickyKpiBar>
         ) : null}
-        <WeekBody view={view} path={path} />
+        <WeekBody view={view} path={path} dashboard={variant === "v3"} />
       </PendingSavesProvider>
     </OpsPathProvider>
   );
@@ -413,7 +438,7 @@ export async function renderOpsWeekly(
   const sp = await searchParams;
   // 새 화면 메뉴는 관리자·당번도 내 보고서가 기본이다(2026-11-25 사용자 지시).
   const view = await loadOpsWeeklyPage(me, sp, new Date(), {
-    mineByDefault: variant === "v2",
+    mineByDefault: variant !== "v1",
   });
   const config = resolvePageMeta(slug, meta);
   return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { PaginationNav } from "@/components/common/ListPagination";
 import type { AutoArea } from "@/features/ops-weekly/constants";
 import type { ManualItem, ViewItem } from "@/features/ops-weekly/merge";
@@ -27,10 +27,10 @@ type Props = {
 
 const TH = "px-3 py-2";
 
-const PAGE_SIZE = 30;
+export const PAGE_SIZE = 30;
 
 /** 자동 건 뒤에 직접 추가 건을 이어 붙인 목록의 한 쪽 — 두 배열을 그대로 둔 채 잘라 낸다. */
-function pageOf<A, B>(
+export function pageOf<A, B>(
   a: readonly A[],
   b: readonly B[],
   page: number,
@@ -44,12 +44,14 @@ function pageOf<A, B>(
 }
 const TD = "px-3 py-2";
 
-function AutoTableRow(props: {
+export function AutoTableRow(props: {
   item: ViewItem;
   reportId: string | null;
   area: AutoArea;
   editable: boolean;
   showOwners: boolean;
+  /** 대시보드 합친 표 — 행 맨 앞 칸(원 구분 배지). 없으면 칸을 그리지 않는다 */
+  lead?: ReactNode;
 }) {
   const { item, reportId, area, editable } = props;
   return (
@@ -58,6 +60,7 @@ function AutoTableRow(props: {
         item.excluded ? "text-muted line-through" : "text-ink"
       }`}
     >
+      {props.lead !== undefined ? <td className={TD}>{props.lead}</td> : null}
       <td className={`${TD} text-ink-soft`}>{item.universityType ?? "—"}</td>
       <td className={`${TD} text-ink-soft`}>{item.category ?? "—"}</td>
       <td className={`${TD} font-medium break-words`}>{item.title}</td>

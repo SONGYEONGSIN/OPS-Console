@@ -351,6 +351,13 @@ export const sidebarSections: SbSection[] = [
             pattern: "list",
             adminOnly: true,
           },
+          {
+            ico: "·",
+            label: "주간업무보고(대시보드)",
+            slug: "ops-weekly-v3",
+            pattern: "list",
+            adminOnly: true,
+          },
         ],
       },
       {
