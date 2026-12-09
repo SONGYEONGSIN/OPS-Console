@@ -22,8 +22,8 @@ export type ApprovalChain = {
   author: { name: string; email: string; phone: string | null };
   /** 팀장 — 승인자. 운영1팀처럼 팀장이 없으면 같은 팀 부장이 겸임한다. */
   approver: { name: string; email: string; role: string } | null;
-  /** 부장 (저장 칼럼 director_*) */
-  director: { name: string; role: string } | null;
+  /** 부장 (저장 칼럼 director_*) — 팀장과 다른 사람이면 두 번째 승인자 */
+  director: { name: string; email: string; role: string } | null;
   /** 본부장 (저장 칼럼 ceo_*) — 영업팀 밖 role 이사. */
   ceo: { name: string; role: string } | null;
 };
@@ -56,7 +56,9 @@ export function pickApprovalChain(duty: OperatorLite, everyone: OperatorLite[]):
     approver: teamLead
       ? { name: teamLead.name, email: teamLead.email, role: teamLead.role }
       : null,
-    director: director ? { name: director.name, role: director.role } : null,
+    director: director
+      ? { name: director.name, email: director.email, role: director.role }
+      : null,
     ceo: ceo ? { name: ceo.name, role: ceo.role } : null,
   };
 }

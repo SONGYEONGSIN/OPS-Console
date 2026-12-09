@@ -337,7 +337,7 @@ describe("submitForApproval", () => {
     mockResolveApprovalChain.mockResolvedValue({
       author: { name: "담당", email: "duty@jinhakapply.com", phone: null },
       approver: { name: "허승철", email: "h@jinhakapply.com", role: "부장" },
-      director: { name: "허승철", role: "부장" },
+      director: { name: "허승철", email: "h@jinhakapply.com", role: "부장" },
       ceo: { name: "이이화", role: "이사" },
     });
     mockAdminUpdateResult.mockReturnValue({
@@ -358,6 +358,7 @@ describe("submitForApproval", () => {
       approver_email: "h@jinhakapply.com",
       approver_role: "부장",
       director_name: "허승철",
+      director_email: "h@jinhakapply.com",
       director_role: "부장",
       ceo_name: "이이화",
       ceo_role: "이사",

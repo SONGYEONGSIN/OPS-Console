@@ -40,6 +40,7 @@ function chainColumns(chain: ApprovalChain | null) {
     approver_email: chain?.approver?.email ?? null,
     approver_role: chain?.approver?.role ?? null,
     director_name: chain?.director?.name ?? null,
+    director_email: chain?.director?.email ?? null,
     director_role: chain?.director?.role ?? null,
     ceo_name: chain?.ceo?.name ?? null,
     ceo_role: chain?.ceo?.role ?? null,
