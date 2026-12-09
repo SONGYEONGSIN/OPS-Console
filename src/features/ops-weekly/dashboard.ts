@@ -20,6 +20,7 @@ import {
 import type { ReportDetail } from "./report-queries";
 import type { WriterCandidate } from "./roster";
 import type { ReportRow } from "./schemas";
+import { normEmail } from "./email";
 import { kstYmd } from "./week";
 
 export type DashArea = "application" | "pims" | "leave";
@@ -282,9 +283,12 @@ export function nextWeekPlan(
 
 export type TeamProgress = { team: string; submitted: number; total: number };
 
+/** 제출한 사람 — 보고서 이메일은 대소문자가 섞여 들어올 수 있어 명단 쪽(정규화된 값)에 맞춘다. */
 function submittedEmails(reports: readonly ReportRow[]): Set<string> {
   return new Set(
-    reports.filter((r) => r.status === "submitted").map((r) => r.operator_email),
+    reports
+      .filter((r) => r.status === "submitted")
+      .map((r) => normEmail(r.operator_email)),
   );
 }
 
@@ -297,7 +301,7 @@ export function teamProgress(
     const members = writers.filter((w) => w.team === team);
     return {
       team,
-      submitted: members.filter((w) => done.has(w.email)).length,
+      submitted: members.filter((w) => done.has(normEmail(w.email))).length,
       total: members.length,
     };
   });
@@ -308,5 +312,5 @@ export function pendingNames(
   reports: readonly ReportRow[],
 ): string[] {
   const done = submittedEmails(reports);
-  return writers.filter((w) => !done.has(w.email)).map((w) => w.name);
+  return writers.filter((w) => !done.has(normEmail(w.email))).map((w) => w.name);
 }

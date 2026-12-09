@@ -468,3 +468,29 @@ describe("loadOpsWeeklyPage — 열람 판정", () => {
     expect(m.loadAutoSnapshots).not.toHaveBeenCalled();
   });
 });
+
+describe("loadOpsWeeklyPage — 대시보드 필드", () => {
+  it("작성자(권한 없음)는 pendingNames null, teamProgress 는 숫자", async () => {
+    getWeekMock({ duty_email: "d@x" });
+    m.listReports.mockResolvedValue([
+      { ...reportFor("w1", "B@X"), status: "submitted" },
+    ]);
+    const v = await load("a@x", "member", {});
+    expect(v).toMatchObject({
+      statusAccess: null,
+      pendingNames: null,
+      teamProgress: [
+        { team: "운영1팀", submitted: 1, total: 2 },
+        { team: "운영2팀", submitted: 0, total: 0 },
+      ],
+    });
+  });
+
+  it("관리자는 pendingNames 이름 배열", async () => {
+    m.listReports.mockResolvedValue([
+      { ...reportFor("w1", "b@x"), status: "submitted" },
+    ]);
+    const v = await load("a@x", "admin", {});
+    expect(v).toMatchObject({ pendingNames: ["홍길동"] });
+  });
+});
