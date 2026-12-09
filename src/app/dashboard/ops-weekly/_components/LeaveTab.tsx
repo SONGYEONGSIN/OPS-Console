@@ -42,7 +42,7 @@ function periodOf(i: LeaveItem): string {
 
 const TD = "px-3 py-2";
 
-function LeaveRow(props: {
+export function LeaveRow(props: {
   item: ViewItem<LeaveItem>;
   reportId: string | null;
   editable: boolean;
