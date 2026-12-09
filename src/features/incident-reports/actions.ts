@@ -8,6 +8,7 @@ import { logActivity } from "@/features/worklog/log";
 import { resolveApprovalChain, type ApprovalChain } from "./queries";
 import { defaultApology } from "./apology";
 import { canCreateReport, canEditReport } from "./permissions";
+import { currentApproverEmail, statusAfterTeamApproval } from "./approval-flow";
 import {
   assignDocNumber,
   releaseDocNumber,
@@ -306,13 +307,26 @@ export async function approveIncidentReport(
   const supabase = await createClient();
   const { data: rep } = await supabase
     .from("incident_reports")
-    .select("status,approver_email,title,incident_id")
+    .select("status,approver_email,director_email,title,incident_id")
     .eq("id", id)
     .maybeSingle();
   if (!rep) return { ok: false, error: "경위서를 찾을 수 없습니다." };
-  if (rep.approver_email !== me.email) {
+  // 지금 단계의 승인자만 — 팀장 대기는 팀장, 부장 대기는 부장(approval-flow).
+  if (!me.email || currentApproverEmail(rep) !== me.email) {
     return { ok: false, error: "승인 권한이 없습니다." };
   }
+
+  // 팀장 단계면 부장이 따로 있을 때 부장 대기로 넘기고, 동결은 최종 승인 때만 한다.
+  const isTeamStage = rep.status === "pending_approval";
+  const next = isTeamStage ? statusAfterTeamApproval(rep) : "approved";
+  if (next === "pending_director") {
+    return forwardToDirector(id, rep.title);
+  }
+  const logMsg = !isTeamStage
+    ? "최종 승인"
+    : rep.director_email
+      ? "최종 승인"
+      : "팀장 승인 — 부장 미지정으로 바로 승인";
 
   // 승인 시 동결 — 연결 사고의 공유 필드를 경위서 스냅샷 컬럼으로 복사한다.
   // 이후 사고를 수정해도 승인된 경위서는 불변(스냅샷 표시).
@@ -341,7 +355,7 @@ export async function approveIncidentReport(
 
   const r = await transition(
     id,
-    ["pending_approval"],
+    [rep.status],
     { status: "approved", approved_at: new Date().toISOString(), ...snapshot },
     "승인할 수 없는 상태입니다.",
   );
@@ -352,7 +366,32 @@ export async function approveIncidentReport(
       target_type: "incident_reports",
       target_id: id,
       target_name: rep.title,
-      msg: "팀장 승인",
+      msg: logMsg,
+    });
+    revalidatePath(PATH);
+  }
+  return r;
+}
+
+/** 팀장 승인 → 부장 승인 대기. 아직 최종 승인이 아니라 사고 값을 동결하지 않는다. */
+async function forwardToDirector(
+  id: string,
+  title: string,
+): Promise<ReportActionResult> {
+  const r = await transition(
+    id,
+    ["pending_approval"],
+    { status: "pending_director" },
+    "승인할 수 없는 상태입니다.",
+  );
+  if (r.ok) {
+    await logActivity({
+      domain: "incident-reports",
+      action: "approve",
+      target_type: "incident_reports",
+      target_id: id,
+      target_name: title,
+      msg: "팀장 승인 — 부장 승인 대기",
     });
     revalidatePath(PATH);
   }
@@ -369,17 +408,18 @@ export async function rejectIncidentReport(
   const supabase = await createClient();
   const { data: rep } = await supabase
     .from("incident_reports")
-    .select("approver_email,title")
+    .select("status,approver_email,director_email,title")
     .eq("id", id)
     .maybeSingle();
   if (!rep) return { ok: false, error: "경위서를 찾을 수 없습니다." };
-  if (rep.approver_email !== me.email) {
+  // 어느 단계에서 반려하든 작성자에게 돌아간다(rejected) — 다시 요청하면 팀장부터.
+  if (!me.email || currentApproverEmail(rep) !== me.email) {
     return { ok: false, error: "반려 권한이 없습니다." };
   }
 
   const r = await transition(
     id,
-    ["pending_approval"],
+    [rep.status],
     { status: "rejected", reject_reason: reason },
     "반려할 수 없는 상태입니다.",
   );
@@ -400,7 +440,7 @@ export async function rejectIncidentReport(
 
 /**
  * 승인 취소 — 승인완료(approved) 경위서를 작성중(draft)으로 되돌린다.
- * 승인자 본인 또는 admin만. 발송완료(sent)는 취소 불가(approved에서만 전이).
+ * 승인자(팀장·부장) 본인 또는 admin만. 발송완료(sent)는 취소 불가(approved에서만 전이).
  */
 export async function revokeApproval(id: string): Promise<ReportActionResult> {
   const me = await getCurrentOperator();
@@ -409,11 +449,13 @@ export async function revokeApproval(id: string): Promise<ReportActionResult> {
   const supabase = await createClient();
   const { data: rep } = await supabase
     .from("incident_reports")
-    .select("approver_email,title,doc_number,draft_date")
+    .select("approver_email,director_email,title,doc_number,draft_date")
     .eq("id", id)
     .maybeSingle();
   if (!rep) return { ok: false, error: "경위서를 찾을 수 없습니다." };
-  if (rep.approver_email !== me.email && me.permission !== "admin") {
+  const isSigner =
+    rep.approver_email === me.email || rep.director_email === me.email;
+  if (!isSigner && me.permission !== "admin") {
     return { ok: false, error: "승인 취소 권한이 없습니다." };
   }
 

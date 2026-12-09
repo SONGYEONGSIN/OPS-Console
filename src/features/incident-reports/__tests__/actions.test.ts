@@ -11,7 +11,9 @@ const {
   mockAdminInsertResult,
   adminUpdatePatches,
   adminInsertPayloads,
+  mockLogActivity,
 } = vi.hoisted(() => ({
+  mockLogActivity: vi.fn(),
   mockGetCurrentOperator: vi.fn(),
   mockResolveApprovalChain: vi.fn(),
   mockSelectMaybeSingle: vi.fn(),
@@ -28,7 +30,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/features/auth/queries", () => ({
   getCurrentOperator: mockGetCurrentOperator,
 }));
-vi.mock("@/features/worklog/log", () => ({ logActivity: vi.fn() }));
+vi.mock("@/features/worklog/log", () => ({ logActivity: mockLogActivity }));
 vi.mock("../queries", () => ({
   resolveApprovalChain: mockResolveApprovalChain,
 }));
@@ -593,7 +595,11 @@ describe("rejectIncidentReport", () => {
     mockGetCurrentOperator.mockResolvedValue(meOperator);
     mockSelectMaybeSingle
       .mockReturnValueOnce({
-        data: { approver_email: meOperator.email, title: "t" },
+        data: {
+          status: "pending_approval",
+          approver_email: meOperator.email,
+          title: "t",
+        },
         error: null,
       })
       .mockReturnValueOnce({
@@ -614,7 +620,11 @@ describe("rejectIncidentReport", () => {
   it("approver 불일치 → 반려 권한 없음", async () => {
     mockGetCurrentOperator.mockResolvedValue(meOperator);
     mockSelectMaybeSingle.mockReturnValue({
-      data: { approver_email: "other@jinhakapply.com", title: "t" },
+      data: {
+        status: "pending_approval",
+        approver_email: "other@jinhakapply.com",
+        title: "t",
+      },
       error: null,
     });
     const r = await rejectIncidentReport(baseRow.id, "x");
@@ -766,5 +776,127 @@ describe("issueIncidentReportDocNumber", () => {
     const r = await issueIncidentReportDocNumber(baseRow.id);
     expect(r).toEqual({ ok: true, docNumber: null });
     expect(adminUpdatePatches).toHaveLength(0);
+  });
+});
+
+describe("2단계 승인 — 팀장 → 부장", () => {
+  const LEAD = "lead@jinhakapply.com";
+  const DIRECTOR = "director@jinhakapply.com";
+
+  /** rep 조회 → transition 상태 확인 순서로 읽힌다(연결 사고 없음). */
+  function readsAs(rep: Record<string, unknown>) {
+    mockSelectMaybeSingle
+      .mockReturnValueOnce({ data: { title: "t", ...rep }, error: null })
+      .mockReturnValueOnce({ data: { status: rep.status }, error: null });
+  }
+
+  it("팀장 승인 + 부장이 따로 있으면 부장 승인 대기로 넘긴다(동결 없음)", async () => {
+    mockGetCurrentOperator.mockResolvedValue({ ...meOperator, email: LEAD });
+    readsAs({ status: "pending_approval", approver_email: LEAD, director_email: DIRECTOR });
+    mockAdminUpdateResult.mockReturnValue({
+      data: { ...baseRow, status: "pending_director" },
+      error: null,
+    });
+    const r = await approveIncidentReport(baseRow.id);
+    expect(r.ok).toBe(true);
+    const patch = adminUpdatePatches[0] as Record<string, unknown>;
+    expect(patch.status).toBe("pending_director");
+    expect(patch).not.toHaveProperty("approved_at");
+    expect(mockLogActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ msg: "팀장 승인 — 부장 승인 대기" }),
+    );
+  });
+
+  it("팀장이 부장을 겸하면 한 번으로 최종 승인", async () => {
+    mockGetCurrentOperator.mockResolvedValue({ ...meOperator, email: DIRECTOR });
+    readsAs({ status: "pending_approval", approver_email: DIRECTOR, director_email: DIRECTOR });
+    mockAdminUpdateResult.mockReturnValue({
+      data: { ...baseRow, status: "approved" },
+      error: null,
+    });
+    await approveIncidentReport(baseRow.id);
+    const patch = adminUpdatePatches[0] as Record<string, unknown>;
+    expect(patch.status).toBe("approved");
+    expect(patch.approved_at).toBeDefined();
+    expect(mockLogActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ msg: "최종 승인" }),
+    );
+  });
+
+  it("부장 메일이 없으면 바로 승인하고 사정을 로그에 남긴다", async () => {
+    mockGetCurrentOperator.mockResolvedValue({ ...meOperator, email: LEAD });
+    readsAs({ status: "pending_approval", approver_email: LEAD, director_email: null });
+    mockAdminUpdateResult.mockReturnValue({
+      data: { ...baseRow, status: "approved" },
+      error: null,
+    });
+    await approveIncidentReport(baseRow.id);
+    expect((adminUpdatePatches[0] as Record<string, unknown>).status).toBe("approved");
+    expect(mockLogActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ msg: "팀장 승인 — 부장 미지정으로 바로 승인" }),
+    );
+  });
+
+  it("부장 승인 대기 + 내가 부장 → 최종 승인", async () => {
+    mockGetCurrentOperator.mockResolvedValue({ ...meOperator, email: DIRECTOR });
+    readsAs({ status: "pending_director", approver_email: LEAD, director_email: DIRECTOR });
+    mockAdminUpdateResult.mockReturnValue({
+      data: { ...baseRow, status: "approved" },
+      error: null,
+    });
+    const r = await approveIncidentReport(baseRow.id);
+    expect(r.ok).toBe(true);
+    const patch = adminUpdatePatches[0] as Record<string, unknown>;
+    expect(patch.status).toBe("approved");
+    expect(patch.approved_at).toBeDefined();
+  });
+
+  it("부장 승인 대기에서 팀장은 승인할 수 없다", async () => {
+    mockGetCurrentOperator.mockResolvedValue({ ...meOperator, email: LEAD });
+    mockSelectMaybeSingle.mockReturnValue({
+      data: { status: "pending_director", approver_email: LEAD, director_email: DIRECTOR, title: "t" },
+      error: null,
+    });
+    const r = await approveIncidentReport(baseRow.id);
+    expect(r).toEqual({ ok: false, error: "승인 권한이 없습니다." });
+    expect(adminUpdatePatches).toHaveLength(0);
+  });
+
+  it("부장 승인 대기 + 내가 부장 → 반려하면 작성자에게(rejected)", async () => {
+    mockGetCurrentOperator.mockResolvedValue({ ...meOperator, email: DIRECTOR });
+    readsAs({ status: "pending_director", approver_email: LEAD, director_email: DIRECTOR });
+    mockAdminUpdateResult.mockReturnValue({
+      data: { ...baseRow, status: "rejected" },
+      error: null,
+    });
+    const r = await rejectIncidentReport(baseRow.id, "보완");
+    expect(r.ok).toBe(true);
+    expect((adminUpdatePatches[0] as Record<string, unknown>).status).toBe("rejected");
+  });
+
+  it("부장 승인 대기에서 팀장은 반려할 수 없다", async () => {
+    mockGetCurrentOperator.mockResolvedValue({ ...meOperator, email: LEAD });
+    mockSelectMaybeSingle.mockReturnValue({
+      data: { status: "pending_director", approver_email: LEAD, director_email: DIRECTOR, title: "t" },
+      error: null,
+    });
+    const r = await rejectIncidentReport(baseRow.id, "x");
+    expect(r).toEqual({ ok: false, error: "반려 권한이 없습니다." });
+  });
+
+  it("부장도 승인을 취소할 수 있다", async () => {
+    mockGetCurrentOperator.mockResolvedValue({ ...meOperator, email: DIRECTOR });
+    mockSelectMaybeSingle
+      .mockReturnValueOnce({
+        data: { approver_email: LEAD, director_email: DIRECTOR, title: "t" },
+        error: null,
+      })
+      .mockReturnValueOnce({ data: { status: "approved" }, error: null });
+    mockAdminUpdateResult.mockReturnValue({
+      data: { ...baseRow, status: "draft" },
+      error: null,
+    });
+    const r = await revokeApproval(baseRow.id);
+    expect(r.ok).toBe(true);
   });
 });

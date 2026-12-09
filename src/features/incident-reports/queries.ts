@@ -155,7 +155,8 @@ export function buildReportStatusMap(
 }
 
 /**
- * 팀장 결재 큐 — 본인이 승인자인 `pending_approval` 경위서의 incident_id 목록.
+ * 결재 큐 — 본인이 지금 단계의 승인자인 경위서의 incident_id 목록
+ * (팀장 대기 `pending_approval` 의 팀장 + 부장 대기 `pending_director` 의 부장, approval-flow 와 같은 판정).
  * 경위서 메뉴 제거 후 사고보고 목록의 `승인 대기` 칩 필터 소스. 빈 email → [].
  */
 export async function incidentIdsWithPendingApprovalFor(
@@ -166,8 +167,10 @@ export async function incidentIdsWithPendingApprovalFor(
   const { data } = await supabase
     .from("incident_reports")
     .select("incident_id")
-    .eq("status", "pending_approval")
-    .eq("approver_email", approverEmail);
+    .or(
+      `and(status.eq.pending_approval,approver_email.eq.${approverEmail}),` +
+        `and(status.eq.pending_director,director_email.eq.${approverEmail})`,
+    );
   const rows = (data ?? []) as { incident_id: string | null }[];
   return rows
     .map((r) => r.incident_id)
