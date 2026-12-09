@@ -154,7 +154,7 @@ export function IncidentReportView({
       </button>
 
       {status === "approved" &&
-        (row.incidentReportIsApprover || row.incidentReportCanSend) && (
+        (row.incidentReportIsSigner || row.incidentReportCanSend) && (
           <div className="space-y-1">
             <button
               type="button"
@@ -256,31 +256,32 @@ export function IncidentReportView({
           </button>
         )}
 
-        {status === "pending_approval" && row.incidentReportIsApprover && (
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => run(() => approveIncidentReport(row.id))}
-              className="flex-1 cursor-pointer border border-sage bg-sage px-3 py-1.5 text-sm font-medium text-cream hover:bg-sage/90 disabled:opacity-50"
-            >
-              승인
-            </button>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => {
-                const reason = window.prompt("반려 사유를 입력하세요.");
-                if (reason && reason.trim()) {
-                  run(() => rejectIncidentReport(row.id, reason.trim()));
-                }
-              }}
-              className="flex-1 cursor-pointer border border-vermilion bg-transparent px-3 py-1.5 text-sm text-vermilion hover:bg-vermilion hover:text-cream disabled:opacity-50"
-            >
-              반려
-            </button>
-          </div>
-        )}
+        {(status === "pending_approval" || status === "pending_director") &&
+          row.incidentReportIsApprover && (
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => run(() => approveIncidentReport(row.id))}
+                className="flex-1 cursor-pointer border border-sage bg-sage px-3 py-1.5 text-sm font-medium text-cream hover:bg-sage/90 disabled:opacity-50"
+              >
+                승인
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  const reason = window.prompt("반려 사유를 입력하세요.");
+                  if (reason && reason.trim()) {
+                    run(() => rejectIncidentReport(row.id, reason.trim()));
+                  }
+                }}
+                className="flex-1 cursor-pointer border border-vermilion bg-transparent px-3 py-1.5 text-sm text-vermilion hover:bg-vermilion hover:text-cream disabled:opacity-50"
+              >
+                반려
+              </button>
+            </div>
+          )}
 
         {status === "approved" && row.incidentReportCanSend && (
           <div className="space-y-2">

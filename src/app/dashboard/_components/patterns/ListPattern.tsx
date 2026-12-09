@@ -407,8 +407,10 @@ export type ListRow = {
     name: string;
     jobTitle: string | null;
   }[];
-  /** incident-reports — 현재 로그인 사용자가 승인권자인지 (action 버튼 가드) */
+  /** incident-reports — 현재 사용자가 지금 단계의 승인자인지(팀장 대기=팀장, 부장 대기=부장) */
   incidentReportIsApprover?: boolean;
+  /** incident-reports — 현재 사용자가 결재선의 팀장·부장인지 (승인 취소 가드) */
+  incidentReportIsSigner?: boolean;
   /** incident-reports — 현재 사용자가 발송 가능한지 (작성자 또는 admin) */
   incidentReportCanSend?: boolean;
   /** incident-reports — 현재 사용자가 admin인지 (발송 취소 가드) */

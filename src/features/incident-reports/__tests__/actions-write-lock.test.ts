@@ -120,6 +120,10 @@ vi.mock("@/lib/supabase/admin", () => ({
   })),
 }));
 vi.mock("../sharepoint-register", () => ({}));
+// 알림 메일은 이 테스트의 관심(쓰기 경로)이 아니다 — 실제 발송 모듈을 부르지 않는다.
+vi.mock("../approval-notify", () => ({
+  sendApprovalNotice: vi.fn(async () => ({ status: "skipped" })),
+}));
 
 import {
   createIncidentReport,

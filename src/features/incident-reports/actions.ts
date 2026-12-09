@@ -9,6 +9,7 @@ import { resolveApprovalChain, type ApprovalChain } from "./queries";
 import { defaultApology } from "./apology";
 import { canCreateReport, canEditReport } from "./permissions";
 import { currentApproverEmail, statusAfterTeamApproval } from "./approval-flow";
+import { sendApprovalNotice, type ApprovalNoticeKind } from "./approval-notify";
 import {
   assignDocNumber,
   releaseDocNumber,
@@ -253,6 +254,36 @@ async function recomputeChainColumns(
   return { ok: true, cols: chainColumns(chain) };
 }
 
+/** 결재 칸의 사람 — 메일이 없으면 받을 사람이 없다(알림은 건너뛴다). */
+function person(email: string | null, name: string | null) {
+  return email ? { email, name: name ?? email } : null;
+}
+
+/**
+ * 결재 알림 메일 — 동작한 사람 메일함에서 보낸다. 실패해도 전이는 그대로 두고,
+ * 활동 로그 msg 에 붙일 꼬리말만 돌려준다(성공·건너뜀은 빈 문자열).
+ */
+async function notifyStep(
+  kind: ApprovalNoticeKind,
+  senderEmail: string,
+  to: { email: string; name: string } | null,
+  row: IncidentReportRow,
+  reason?: string,
+): Promise<string> {
+  const res = await sendApprovalNotice({
+    kind,
+    senderEmail,
+    to,
+    report: {
+      title: row.title,
+      university: row.recipient_university ?? null,
+      authorName: row.author_name,
+    },
+    ...(reason ? { reason } : {}),
+  });
+  return res.status === "failed" ? ` (알림 메일 실패: ${res.error})` : "";
+}
+
 export async function submitForApproval(
   id: string,
 ): Promise<ReportActionResult> {
@@ -285,13 +316,19 @@ export async function submitForApproval(
     "제출할 수 없는 상태입니다.",
   );
   if (r.ok) {
+    const mailNote = await notifyStep(
+      "request",
+      me.email,
+      person(r.row.approver_email, r.row.approver_name),
+      r.row,
+    );
     await logActivity({
       domain: "incident-reports",
       action: "submit",
       target_type: "incident_reports",
       target_id: id,
       target_name: r.row.title,
-      msg: "승인 요청",
+      msg: `승인 요청${mailNote}`,
     });
     revalidatePath(PATH);
   }
@@ -320,7 +357,7 @@ export async function approveIncidentReport(
   const isTeamStage = rep.status === "pending_approval";
   const next = isTeamStage ? statusAfterTeamApproval(rep) : "approved";
   if (next === "pending_director") {
-    return forwardToDirector(id, rep.title);
+    return forwardToDirector(id, rep.title, me.email);
   }
   const logMsg = !isTeamStage
     ? "최종 승인"
@@ -360,13 +397,19 @@ export async function approveIncidentReport(
     "승인할 수 없는 상태입니다.",
   );
   if (r.ok) {
+    const mailNote = await notifyStep(
+      "approved",
+      me.email,
+      person(r.row.author_email, r.row.author_name),
+      r.row,
+    );
     await logActivity({
       domain: "incident-reports",
       action: "approve",
       target_type: "incident_reports",
       target_id: id,
       target_name: rep.title,
-      msg: logMsg,
+      msg: `${logMsg}${mailNote}`,
     });
     revalidatePath(PATH);
   }
@@ -377,6 +420,7 @@ export async function approveIncidentReport(
 async function forwardToDirector(
   id: string,
   title: string,
+  senderEmail: string,
 ): Promise<ReportActionResult> {
   const r = await transition(
     id,
@@ -385,13 +429,19 @@ async function forwardToDirector(
     "승인할 수 없는 상태입니다.",
   );
   if (r.ok) {
+    const mailNote = await notifyStep(
+      "director-request",
+      senderEmail,
+      person(r.row.director_email, r.row.director_name),
+      r.row,
+    );
     await logActivity({
       domain: "incident-reports",
       action: "approve",
       target_type: "incident_reports",
       target_id: id,
       target_name: title,
-      msg: "팀장 승인 — 부장 승인 대기",
+      msg: `팀장 승인 — 부장 승인 대기${mailNote}`,
     });
     revalidatePath(PATH);
   }
@@ -424,6 +474,13 @@ export async function rejectIncidentReport(
     "반려할 수 없는 상태입니다.",
   );
   if (r.ok) {
+    const mailNote = await notifyStep(
+      "rejected",
+      me.email,
+      person(r.row.author_email, r.row.author_name),
+      r.row,
+      reason,
+    );
     await logActivity({
       domain: "incident-reports",
       action: "reject",
@@ -431,7 +488,7 @@ export async function rejectIncidentReport(
       target_id: id,
       target_name: rep.title,
       level: "WARN",
-      msg: `반려: ${reason}`,
+      msg: `반려: ${reason}${mailNote}`,
     });
     revalidatePath(PATH);
   }
