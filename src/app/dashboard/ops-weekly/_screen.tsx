@@ -7,6 +7,8 @@ import {
   OPS_WEEKLY_SLUG,
   OPS_WEEKLY_V2_PATH,
   OPS_WEEKLY_V2_SLUG,
+  OPS_WEEKLY_V3_PATH,
+  OPS_WEEKLY_V3_SLUG,
 } from "@/features/ops-weekly/constants";
 import { dutyNameOf } from "@/features/ops-weekly/overview";
 import { shiftWeek, weekOf, type WeekRef } from "@/features/ops-weekly/week";
@@ -58,13 +60,15 @@ const TAB_TITLE: Record<OpsTab, string> = {
 type Week = OpsWeeklyWeekView;
 
 /**
- * 화면 판 — `v1` 은 기존 주간업무보고, `v2` 는 새 화면 메뉴(관리자 전용, 운영리포트형 머리·카드 8장).
+ * 화면 판 — `v1` 은 기존 주간업무보고, `v2` 는 새 화면 메뉴(관리자 전용, 운영리포트형 머리·카드 8장),
+ * `v3` 는 대시보드 메뉴(관리자 전용, v2 머리 + 한 장짜리 본문).
  * 데이터·권한·본문은 같고 머리와 카드만 다르다. 링크가 자기 메뉴에 머물도록 주소를 판마다 갖는다.
  */
-export type OpsWeeklyVariant = "v1" | "v2";
+export type OpsWeeklyVariant = "v1" | "v2" | "v3";
 const VARIANT: Record<OpsWeeklyVariant, { slug: string; path: string }> = {
   v1: { slug: OPS_WEEKLY_SLUG, path: OPS_WEEKLY_PATH },
   v2: { slug: OPS_WEEKLY_V2_SLUG, path: OPS_WEEKLY_V2_PATH },
+  v3: { slug: OPS_WEEKLY_V3_SLUG, path: OPS_WEEKLY_V3_PATH },
 };
 
 /** 구분(개발/테스트)이 안 된 건수 — 뺀 건은 세지 않는다. */
@@ -246,7 +250,7 @@ function WeekView({
             tabs={buildRoleTabs({ weekStart, roles: view.roles, path })}
           />
         ) : null}
-        {variant === "v2" ? (
+        {variant !== "v1" ? (
           <WeekHeaderV2
             weekRef={weekRef}
             showReportState={headerProps.showReportState}
@@ -297,7 +301,7 @@ function WeekView({
           </StickyKpiBar>
         ) : null}
         {showKpi &&
-        variant === "v2" &&
+        variant !== "v1" &&
         view.snapshot !== null &&
         view.detail !== null ? (
           <StickyKpiBar>
@@ -413,7 +417,7 @@ export async function renderOpsWeekly(
   const sp = await searchParams;
   // 새 화면 메뉴는 관리자·당번도 내 보고서가 기본이다(2026-11-25 사용자 지시).
   const view = await loadOpsWeeklyPage(me, sp, new Date(), {
-    mineByDefault: variant === "v2",
+    mineByDefault: variant !== "v1",
   });
   const config = resolvePageMeta(slug, meta);
   return (
