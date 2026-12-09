@@ -1,3 +1,4 @@
+import { DASH_PANEL_CLASS, DashPanelHead, DashScroll } from "./dash-panel";
 import type { DayCount, TeamProgress } from "@/features/ops-weekly/dashboard";
 
 // 막대 길이는 5% 단위 정적 클래스로 고른다 — 인라인 style 을 안 쓰고, Tailwind 가 소스에서 클래스를 찾으려면
@@ -55,38 +56,46 @@ function stepOf(value: number, max: number): number {
   return Math.max(1, Math.round((value / max) * 20));
 }
 
-const PANEL = "flex flex-col gap-4 border border-line-soft bg-situation-bg p-5";
-const PANEL_TITLE = "text-sm font-bold text-ink";
-
 /** 팀별 제출 진행(E안 팀별 진행률 자리). 숫자만 싣는다 — 이름이 없어 작성자에게도 보여 줄 수 있다. */
 export function DashTeamProgress({ teams }: { teams: TeamProgress[] }) {
+  const done = teams.reduce((n, t) => n + t.submitted, 0);
+  const total = teams.reduce((n, t) => n + t.total, 0);
   return (
-    <section className={PANEL}>
-      <h2 className={PANEL_TITLE}>팀별 제출 진행</h2>
-      <ul className="flex flex-col gap-4">
-        {teams.map(({ team, submitted, total }) => (
-          <li key={team} className="flex items-center gap-3">
-            <span className="w-16 shrink-0 text-sm font-bold text-ink">
-              {team}
-            </span>
+    <section className={DASH_PANEL_CLASS}>
+      <DashPanelHead title="팀별 제출 진행">
+        <span className="tabular-nums">{`전체 ${done}/${total}`}</span>
+      </DashPanelHead>
+      <DashScroll className="grid content-around gap-1">
+        {teams.map(({ team, submitted, total: n }) => (
+          <div
+            key={team}
+            className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-2"
+          >
+            <span className="text-[15px] font-bold text-ink">{team}</span>
             <div
               role="progressbar"
-              aria-label={`${team} ${submitted}/${total}`}
+              aria-label={`${team} ${submitted}/${n}`}
               aria-valuenow={submitted}
               aria-valuemin={0}
-              aria-valuemax={total}
-              className="h-2 flex-1 bg-line-soft"
+              aria-valuemax={n}
+              className="h-2 bg-line-soft"
             >
               <div
-                className={`h-full bg-ink ${WIDTH_STEPS[stepOf(submitted, total)]}`}
+                className={`h-full bg-ink ${WIDTH_STEPS[stepOf(submitted, n)]}`}
               />
             </div>
-            <span className="w-12 shrink-0 text-right text-sm tabular-nums text-ink">
-              {`${submitted}/${total}`}
+            <span className="min-w-16 text-right text-sm tabular-nums">
+              <span className="text-muted">{`${submitted}/${n}`}</span>
+              <span className="ml-2 font-bold text-ink">
+                {n === 0 ? "—" : `${Math.round((submitted / n) * 100)}%`}
+              </span>
             </span>
-          </li>
+            <span className="col-span-3 text-xs text-muted">
+              {n - submitted > 0 ? `미제출 ${n - submitted}명` : "모두 제출"}
+            </span>
+          </div>
         ))}
-      </ul>
+      </DashScroll>
     </section>
   );
 }
@@ -107,7 +116,7 @@ function Bar({
     <div
       role="img"
       aria-label={label}
-      className={`relative w-3 ${color} ${HEIGHT_STEPS[stepOf(value, max)]}`}
+      className={`relative w-5 ${color} ${HEIGHT_STEPS[stepOf(value, max)]}`}
     >
       <span
         aria-hidden="true"
@@ -119,45 +128,44 @@ function Bar({
   );
 }
 
-/** 차주 요일별 오픈·마감(E안 요일별 막대 자리). 차트 라이브러리 없이 막대 div 로 그린다. 높이는 가장 큰 값 대비다. */
+/** 차주 요일별 오픈·마감(E안 요일별 막대 자리). 차트 라이브러리 없이 막대 div 로 그리고, 패널 남은 높이를 채운다. */
 export function DashDayChart({ days }: { days: DayCount[] }) {
   const max = Math.max(0, ...days.flatMap((d) => [d.opening, d.closing]));
   return (
-    <section className={PANEL}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className={PANEL_TITLE}>차주 요일별 오픈·마감</h2>
-        <div className="flex items-center gap-3 text-xs text-muted">
-          <span className="flex items-center gap-1">
-            <span aria-hidden="true" className="size-2 bg-ink-soft" />
-            오픈
-          </span>
-          <span className="flex items-center gap-1">
-            <span aria-hidden="true" className="size-2 bg-vermilion" />
-            마감
-          </span>
-        </div>
-      </div>
-      <ol className="flex items-end justify-between gap-2 pt-5">
-        {days.map((d) => (
-          <li key={d.ymd} className="flex flex-1 flex-col items-center gap-2">
-            <div className="flex h-28 items-end gap-1 border-b border-line-soft">
-              <Bar
-                label={`${d.label} 오픈 ${d.opening}건`}
-                value={d.opening}
-                max={max}
-                color="bg-ink-soft"
-              />
-              <Bar
-                label={`${d.label} 마감 ${d.closing}건`}
-                value={d.closing}
-                max={max}
-                color="bg-vermilion"
-              />
-            </div>
-            <span className="text-xs tabular-nums text-muted">{d.label}</span>
-          </li>
-        ))}
-      </ol>
+    <section className={DASH_PANEL_CLASS}>
+      <DashPanelHead title="차주 요일별 오픈·마감">
+        <span className="flex items-center gap-1">
+          <span aria-hidden="true" className="size-2 bg-ink-soft" />
+          오픈
+        </span>
+        <span className="flex items-center gap-1">
+          <span aria-hidden="true" className="size-2 bg-vermilion" />
+          마감
+        </span>
+      </DashPanelHead>
+      <DashScroll className="flex flex-col">
+        <ol className="flex min-h-40 flex-1 items-stretch justify-between gap-2 pt-5">
+          {days.map((d) => (
+            <li key={d.ymd} className="flex flex-1 flex-col items-center gap-2">
+              <div className="flex w-full flex-1 items-end justify-center gap-1 border-b border-line-soft">
+                <Bar
+                  label={`${d.label} 오픈 ${d.opening}건`}
+                  value={d.opening}
+                  max={max}
+                  color="bg-ink-soft"
+                />
+                <Bar
+                  label={`${d.label} 마감 ${d.closing}건`}
+                  value={d.closing}
+                  max={max}
+                  color="bg-vermilion"
+                />
+              </div>
+              <span className="text-xs tabular-nums text-muted">{d.label}</span>
+            </li>
+          ))}
+        </ol>
+      </DashScroll>
     </section>
   );
 }

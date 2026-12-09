@@ -111,43 +111,43 @@ export function DashboardView(props: Props) {
     <div className="flex flex-col gap-3 px-5 py-4 lg:px-7">
       <DashStatusLine {...statusLineOf(view, areaCounts(snapshot, detail))} />
       <DashKpiSection kpis={dashboardKpis(snapshot, detail)} />
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-        <div className="min-w-0 lg:col-span-2">
-          <DashWorkBoard
-            snapshot={snapshot}
-            detail={detail}
-            reportId={reportId}
-            editable={editable}
-            freezeNotice={view.freezeNotice}
-            showOwners={view.all !== null}
-          />
-        </div>
+      {/* E안 `.row-mid`(2fr 1fr)·`.row-low`(0.95fr 1fr 1.3fr). 줄 높이를 고정하고 패널 안에서 스크롤해
+          칸 하나의 내용이 길어져도 그리드가 깨지지 않는다. 일회성: 시안의 줄 비율·높이를 그대로 옮긴 값 */}
+      <div
+        data-dash-row="mid"
+        className="grid grid-cols-1 gap-3 lg:h-[22rem] lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+      >
+        <DashWorkBoard
+          snapshot={snapshot}
+          detail={detail}
+          reportId={reportId}
+          editable={editable}
+          freezeNotice={view.freezeNotice}
+          showOwners={view.all !== null}
+        />
         <DashTeamProgress teams={view.teamProgress} />
       </div>
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-        <div className="min-w-0 lg:col-span-3">
-          <DashDayChart
-            days={nextWeekByDay(
-              snapshot,
-              detail.overrides,
-              shiftWeek(view.week.week_start, 1),
-            )}
-          />
-        </div>
-        <div className="min-w-0 lg:col-span-4">
-          <DashNotesBoard
-            reportId={reportId}
-            detail={detail}
-            editable={editable}
-            allNotes={view.all?.notes ?? null}
-          />
-        </div>
-        <div className="min-w-0 lg:col-span-5">
-          <DashPlanTable
-            rows={nextWeekPlan(snapshot, detail.overrides)}
-            showOwners={view.all !== null}
-          />
-        </div>
+      <div
+        data-dash-row="low"
+        className="grid grid-cols-1 gap-3 lg:h-[20rem] lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1fr)_minmax(0,1.3fr)]"
+      >
+        <DashDayChart
+          days={nextWeekByDay(
+            snapshot,
+            detail.overrides,
+            shiftWeek(view.week.week_start, 1),
+          )}
+        />
+        <DashNotesBoard
+          reportId={reportId}
+          detail={detail}
+          editable={editable}
+          allNotes={view.all?.notes ?? null}
+        />
+        <DashPlanTable
+          rows={nextWeekPlan(snapshot, detail.overrides)}
+          showOwners={view.all !== null}
+        />
       </div>
       <ProjectsSection {...props} editable={editable} />
       {own ? (

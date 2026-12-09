@@ -162,4 +162,27 @@ describe("DashboardView", () => {
       screen.getByText("고칠 때는 위 '이번 주 업무'에서 합니다"),
     ).toBeInTheDocument();
   });
+
+  it("E안 행 구성 — KPI 4장 / [이번 주 업무 | 팀별 제출] / [요일 | 특이사항 | 다음 주 계획], 같은 줄은 높이 고정", () => {
+    const { container } = render_(viewOf());
+    const row = (name: string) => {
+      const el = container.querySelector(`[data-dash-row="${name}"]`);
+      if (el === null) throw new Error(`row ${name} 없음`);
+      return el;
+    };
+    const titles = (el: Element) =>
+      Array.from(el.children).map(
+        (c) => c.querySelector("h2, h3")?.textContent ?? "",
+      );
+    expect(titles(row("kpi"))).toEqual(["원서접수", "합격자 발표", "프로젝트·TF", "기타"]);
+    expect(titles(row("mid"))).toEqual(["이번 주 업무", "팀별 제출 진행"]);
+    expect(titles(row("low"))).toEqual(["차주 요일별 오픈·마감", "특이사항", "다음 주 계획"]);
+    // 같은 줄 패널이 내용 길이로 들쭉날쭉하지 않게 줄 높이를 고정하고 패널 안에서 스크롤한다.
+    for (const name of ["mid", "low"]) {
+      expect(row(name).className).toMatch(/lg:h-/);
+      for (const panel of Array.from(row(name).children)) {
+        expect(panel.querySelector("[data-dash-scroll]")).not.toBeNull();
+      }
+    }
+  });
 });

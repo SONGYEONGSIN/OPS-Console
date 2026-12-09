@@ -10,6 +10,7 @@ import type { ReportDetail } from "@/features/ops-weekly/report-queries";
 import { AREA_TAB_LABEL } from "../../_params";
 import { shownProjectKinds } from "../../_project-kinds";
 import { AllAreaNotes } from "../AllAreaNotes";
+import { DASH_PANEL_CLASS, DashPanelHead, DashScroll } from "./dash-panel";
 import { SaveStatus } from "../SaveStatus";
 import { ERROR_CLASS, FIELD_CLASS } from "../styles";
 import { useSave } from "../use-save";
@@ -127,12 +128,15 @@ function RowShell(props: {
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1.5 border-t border-line-soft pt-3 first:border-t-0 first:pt-0">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-xs font-bold text-ink">{props.label}</span>
+    // E안 이슈 목록 행 — 왼쪽 좁은 라벨 칸 + 오른쪽 내용. 행 사이만 선을 긋는다.
+    <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 border-t border-line-soft py-2.5 first:border-t-0 first:pt-0">
+      <div className="flex flex-col gap-1">
+        <span className="text-[13px] font-bold leading-5 text-ink">
+          {props.label}
+        </span>
         {props.status}
       </div>
-      {props.children}
+      <div className="flex min-w-0 flex-col gap-1">{props.children}</div>
     </div>
   );
 }
@@ -167,7 +171,7 @@ function EditableRow(props: {
           key={w.key}
           hidden={w.key !== week}
           aria-label={`${label} ${w.label}`}
-          rows={3}
+          rows={2}
           value={draft[w.key]}
           onChange={(e) => change(w.key, e.target.value)}
           onBlur={save}
@@ -222,40 +226,38 @@ export function DashNotesBoard(props: Props) {
   const areas = rowAreas(detail, allNotes);
   const canWrite = editable && reportId !== null;
   return (
-    <section
-      aria-label="특이사항"
-      className="flex flex-col gap-4 border border-line-soft bg-situation-bg p-4"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-ink">특이사항</h2>
+    <section aria-label="특이사항" className={DASH_PANEL_CLASS}>
+      <DashPanelHead title="특이사항">
         {allNotes === null ? (
           <WeekToggle week={week} onChange={setWeek} />
         ) : null}
-      </div>
-      {allNotes !== null ? (
-        <AllNotesBody allNotes={allNotes} areas={areas} />
-      ) : (
-        <div className="flex flex-col gap-3">
-          {areas.map((area) =>
-            canWrite ? (
-              <EditableRow
-                key={area}
-                reportId={reportId}
-                area={area}
-                initial={detail.notes[area]}
-                week={week}
-              />
-            ) : (
-              <ReadOnlyRow
-                key={area}
-                area={area}
-                initial={detail.notes[area]}
-                week={week}
-              />
-            ),
-          )}
-        </div>
-      )}
+      </DashPanelHead>
+      <DashScroll>
+        {allNotes !== null ? (
+          <AllNotesBody allNotes={allNotes} areas={areas} />
+        ) : (
+          <div className="flex flex-col gap-3">
+            {areas.map((area) =>
+              canWrite ? (
+                <EditableRow
+                  key={area}
+                  reportId={reportId}
+                  area={area}
+                  initial={detail.notes[area]}
+                  week={week}
+                />
+              ) : (
+                <ReadOnlyRow
+                  key={area}
+                  area={area}
+                  initial={detail.notes[area]}
+                  week={week}
+                />
+              ),
+            )}
+          </div>
+        )}
+      </DashScroll>
     </section>
   );
 }

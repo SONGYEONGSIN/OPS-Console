@@ -16,6 +16,8 @@ import { AutoFreezeNotice } from "../AutoFreezeNotice";
 import { DirectAddPanel } from "../DirectAddPanel";
 import { BTN_CLASS } from "../styles";
 import { GroupedAutoTable } from "./GroupedAutoTable";
+import { DASH_PANEL_CLASS, DashPanelHead, DashScroll } from "./dash-panel";
+import { DASH_WORK_ID } from "./DashKpiSection";
 import { useDashSelection } from "./use-dash-selection";
 
 type Props = {
@@ -201,30 +203,27 @@ export function DashWorkBoard(props: Props) {
   const canAdd = editable && reportId !== null;
   return (
     <section
-      id="ops-dash-work"
+      id={DASH_WORK_ID}
       aria-label="이번 주 업무"
-      className="flex scroll-mt-4 flex-col gap-3 border border-line-soft bg-situation-bg p-5"
+      className={`${DASH_PANEL_CLASS} scroll-mt-4`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-sm font-bold text-ink">이번 주 업무</h2>
-          <div className="flex gap-1">
-            {AREAS.map((a) => (
-              <button
-                key={a}
-                type="button"
-                aria-pressed={a === area}
-                onClick={() => select(a, DASH_SUBS[a][0])}
-                className={`border px-3 py-1 text-sm ${a === area ? SEG_ON : SEG_OFF}`}
-              >
-                {AREA_LABEL[a]}
-                <span className="ml-1 tabular-nums">
-                  {areaCount(k, otherCount, a)}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
+      <DashPanelHead title="이번 주 업무">
+        <span className="flex gap-1">
+          {AREAS.map((a) => (
+            <button
+              key={a}
+              type="button"
+              aria-pressed={a === area}
+              onClick={() => select(a, DASH_SUBS[a][0])}
+              className={`border px-3 py-1 text-sm ${a === area ? SEG_ON : SEG_OFF}`}
+            >
+              {AREA_LABEL[a]}
+              <span className="ml-1 tabular-nums">
+                {areaCount(k, otherCount, a)}
+              </span>
+            </button>
+          ))}
+        </span>
         {canAdd ? (
           <button
             type="button"
@@ -234,22 +233,8 @@ export function DashWorkBoard(props: Props) {
             {adding ? "직접 추가 닫기" : "+ 직접 추가"}
           </button>
         ) : null}
-      </div>
+      </DashPanelHead>
       {props.freezeNotice ? <AutoFreezeNotice /> : null}
-      {canAdd && adding ? (
-        <div className="border border-line-soft bg-paper p-4">
-          <DirectAddPanel
-            key={area}
-            area={area}
-            reportId={reportId}
-            groups={directAddGroups(
-              area,
-              snapshot.application.devStatusCollected,
-            )}
-            appSubState={appSubStateOf(snapshot.application)}
-          />
-        </div>
-      ) : null}
       <SubTabs
         area={area}
         current={sub}
@@ -257,17 +242,34 @@ export function DashWorkBoard(props: Props) {
         countOf={(s) => subCount(k, otherCount, area, s)}
         onPick={(s) => select(area, s)}
       />
-      {AREAS.flatMap((a) =>
-        DASH_SUBS[a].map((s) => (
-          <Panel
-            key={`${a}:${s}`}
-            {...props}
-            area={a}
-            sub={s}
-            shown={a === area && s === sub}
-          />
-        )),
-      )}
+      {/* 표는 패널 안에서만 스크롤한다 — 행이 많아도 옆 팀별 제출 칸과 줄 높이가 같다(E안). */}
+      <DashScroll className="pt-2">
+        {canAdd && adding ? (
+          <div className="mb-3 border border-line-soft bg-paper p-4">
+            <DirectAddPanel
+              key={area}
+              area={area}
+              reportId={reportId}
+              groups={directAddGroups(
+                area,
+                snapshot.application.devStatusCollected,
+              )}
+              appSubState={appSubStateOf(snapshot.application)}
+            />
+          </div>
+        ) : null}
+        {AREAS.flatMap((a) =>
+          DASH_SUBS[a].map((s) => (
+            <Panel
+              key={`${a}:${s}`}
+              {...props}
+              area={a}
+              sub={s}
+              shown={a === area && s === sub}
+            />
+          )),
+        )}
+      </DashScroll>
     </section>
   );
 }

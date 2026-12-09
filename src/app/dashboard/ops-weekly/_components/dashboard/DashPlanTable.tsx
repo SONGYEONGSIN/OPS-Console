@@ -1,6 +1,7 @@
 import type { PlanRow } from "@/features/ops-weekly/dashboard";
 import { formatMdHm } from "../../_format";
 import { BADGE_CLASS } from "../styles";
+import { DASH_PANEL_CLASS, DashPanelHead, DashScroll } from "./dash-panel";
 
 const TD = "px-3 py-2";
 
@@ -16,15 +17,14 @@ export function DashPlanTable({
   showOwners: boolean;
 }) {
   return (
-    <section className="flex flex-col gap-3 border border-line-soft bg-situation-bg p-5">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-bold text-ink">다음 주 계획</h2>
-        <span className="text-xs tabular-nums text-muted">{`${rows.length}건`}</span>
-      </div>
-      {rows.length === 0 ? (
-        <p className="py-2 text-sm text-muted">다음 주 일정이 없습니다</p>
-      ) : (
-        <div className="overflow-x-auto">
+    <section className={DASH_PANEL_CLASS}>
+      <DashPanelHead title="다음 주 계획">
+        <span className="tabular-nums">{`${rows.length}건`}</span>
+      </DashPanelHead>
+      <DashScroll>
+        {rows.length === 0 ? (
+          <p className="py-2 text-sm text-muted">다음 주 일정이 없습니다</p>
+        ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-line text-left text-xs text-muted">
@@ -67,9 +67,9 @@ export function DashPlanTable({
               ))}
             </tbody>
           </table>
-        </div>
-      )}
-      <p className="text-xs text-muted">
+        )}
+      </DashScroll>
+      <p className="pt-2 text-xs text-muted">
         고칠 때는 위 &apos;이번 주 업무&apos;에서 합니다
       </p>
     </section>

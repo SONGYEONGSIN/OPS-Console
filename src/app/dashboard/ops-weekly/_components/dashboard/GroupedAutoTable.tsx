@@ -81,7 +81,9 @@ export function GroupedAutoTable(props: Props) {
   const isLeave = area === "leave";
   const withBadge = !isLeave && rows.some((r) => r.badge !== "");
   const cols = isLeave
-    ? showOwners ? 6 : 5
+    ? showOwners
+      ? 6
+      : 5
     : 6 + (showOwners ? 1 : 0) + (withBadge ? 1 : 0);
   return (
     <>
