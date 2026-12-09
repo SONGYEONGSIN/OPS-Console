@@ -30,7 +30,7 @@ function mount(detail: ReportDetail = EMPTY, editable = true) {
       reportId="r"
       detail={detail}
       editable={editable}
-      all={null}
+      allNotes={null}
     />,
   );
 }
@@ -145,7 +145,7 @@ describe("DashNotesBoard", () => {
 
   it("reportId 가 없으면 입력칸 없음", () => {
     render(
-      <DashNotesBoard reportId={null} detail={EMPTY} editable all={null} />,
+      <DashNotesBoard reportId={null} detail={EMPTY} editable allNotes={null} />,
     );
     expect(screen.queryAllByRole("textbox")).toHaveLength(0);
   });
@@ -171,7 +171,7 @@ describe("DashNotesBoard", () => {
       },
     };
     render(
-      <DashNotesBoard reportId={null} detail={EMPTY} editable={false} all={all} />,
+      <DashNotesBoard reportId={null} detail={EMPTY} editable={false} allNotes={all.notes} />,
     );
     expect(screen.getByText("김철수")).toBeInTheDocument();
     expect(screen.getByText("연장 접수")).toBeInTheDocument();

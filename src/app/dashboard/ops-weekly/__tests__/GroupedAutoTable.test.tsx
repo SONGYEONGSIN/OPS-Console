@@ -115,4 +115,25 @@ describe("GroupedAutoTable", () => {
     expect(screen.getByRole("columnheader", { name: "기간" })).toBeInTheDocument();
     expect(screen.getAllByRole("columnheader", { name: "구분" })).toHaveLength(1);
   });
+
+  it("기타 직접 추가 건은 종류가 비면 '직접' 배지를 단다(종류가 있으면 ManualRow 가 그 글을 적는다)", () => {
+    const m = (id: string, kind: string | null): DashRow => ({
+      kind: "manual",
+      badge: kind ?? "직접",
+      item: {
+        id,
+        area: "leave",
+        group_key: null,
+        title: `직접 ${id}`,
+        note: "",
+        period_start: null,
+        period_end: null,
+        leave_kind: kind,
+      },
+    });
+    render(<GroupedAutoTable {...base} area="leave" rows={[m("a", null), m("b", "미팅")]} />);
+    const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+    expect(within(rows[0]).getByText("직접")).toBeInTheDocument();
+    expect(within(rows[1]).getAllByText("미팅")).toHaveLength(1);
+  });
 });

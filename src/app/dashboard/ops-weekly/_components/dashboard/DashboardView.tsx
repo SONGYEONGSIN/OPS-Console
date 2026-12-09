@@ -139,7 +139,7 @@ export function DashboardView(props: Props) {
             reportId={reportId}
             detail={detail}
             editable={editable}
-            all={view.all}
+            allNotes={view.all?.notes ?? null}
           />
         </div>
         <div className="min-w-0 lg:col-span-5">

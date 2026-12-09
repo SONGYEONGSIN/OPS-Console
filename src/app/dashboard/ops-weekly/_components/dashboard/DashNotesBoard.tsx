@@ -3,6 +3,8 @@
 import { useState, type ReactNode } from "react";
 import { saveAreaNote } from "@/features/ops-weekly/actions";
 import type { AllReportsView } from "@/features/ops-weekly/all-view";
+
+type AllNotes = AllReportsView["notes"];
 import type { Area } from "@/features/ops-weekly/constants";
 import type { ReportDetail } from "@/features/ops-weekly/report-queries";
 import { AREA_TAB_LABEL } from "../../_params";
@@ -37,7 +39,8 @@ type Props = {
   reportId: string | null;
   detail: ReportDetail;
   editable: boolean;
-  all: AllReportsView | null;
+  /** 전체 보고일 때 사람별 특이사항만 — 전체 보고 묶음(스냅샷·상세)을 클라이언트로 통째 넘기지 않는다 */
+  allNotes: AllNotes | null;
 };
 
 /**
@@ -82,10 +85,11 @@ export function useAreaNoteDraft(
 }
 
 /** 줄 순서 — TF 는 맡았거나 이미 쓴 글이 있을 때만(보고서 본문과 같은 `shownProjectKinds`). */
-function rowAreas(detail: ReportDetail, all: AllReportsView | null): Area[] {
+function rowAreas(detail: ReportDetail, allNotes: AllNotes | null): Area[] {
   const kinds = shownProjectKinds(detail);
   // 전체 보고서는 detail.notes 가 비어 있어, 누가 TF 특이사항을 썼으면 그것으로도 TF 줄을 남긴다.
-  const showTf = kinds.includes("tf") || (all !== null && all.notes.tf.length > 0);
+  const showTf =
+    kinds.includes("tf") || (allNotes !== null && allNotes.tf.length > 0);
   return [
     "application",
     "pims",
@@ -196,14 +200,14 @@ function ReadOnlyRow(props: { area: Area; initial: Note; week: Week }) {
 }
 
 /** 전체 보고서 — 같은 패널에 구분별 사람별 특이사항(누구의 보고서도 아니라 토글·입력칸 없음). */
-function AllNotesBody(props: { all: AllReportsView; areas: Area[] }) {
+function AllNotesBody(props: { allNotes: AllNotes; areas: Area[] }) {
   return (
     <div className="flex flex-col gap-6">
       {props.areas.map((area) => (
         <AllAreaNotes
           key={area}
           title={ROW_LABEL[area]}
-          notes={props.all.notes[area]}
+          notes={props.allNotes[area]}
         />
       ))}
     </div>
@@ -212,10 +216,10 @@ function AllNotesBody(props: { all: AllReportsView; areas: Area[] }) {
 
 /** 대시보드 가운데 칸의 특이사항 — 좁은 칸이라 금주·차주를 나란히 못 놓아 토글로 바꿔 본다. */
 export function DashNotesBoard(props: Props) {
-  const { reportId, detail, editable, all } = props;
+  const { reportId, detail, editable, allNotes } = props;
   // 토글은 화면 상태일 뿐이라 주소에 싣지 않는다.
   const [week, setWeek] = useState<Week>("thisWeek");
-  const areas = rowAreas(detail, all);
+  const areas = rowAreas(detail, allNotes);
   const canWrite = editable && reportId !== null;
   return (
     <section
@@ -224,10 +228,12 @@ export function DashNotesBoard(props: Props) {
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-bold text-ink">특이사항</h2>
-        {all === null ? <WeekToggle week={week} onChange={setWeek} /> : null}
+        {allNotes === null ? (
+          <WeekToggle week={week} onChange={setWeek} />
+        ) : null}
       </div>
-      {all !== null ? (
-        <AllNotesBody all={all} areas={areas} />
+      {allNotes !== null ? (
+        <AllNotesBody allNotes={allNotes} areas={areas} />
       ) : (
         <div className="flex flex-col gap-3">
           {areas.map((area) =>

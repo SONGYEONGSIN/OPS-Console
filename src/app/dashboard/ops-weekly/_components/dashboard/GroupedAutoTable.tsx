@@ -134,6 +134,10 @@ export function GroupedAutoTable(props: Props) {
                     </td>
                   ) : null}
                   <td colSpan={withBadge ? cols - 1 : cols} className={TD}>
+                    {/* 기타 표엔 배지 칸이 없다 — 종류를 비운 직접 추가 건은 ManualRow 가 아무 표시도 안 하니 여기서 `직접` 을 단다. */}
+                    {isLeave && r.item.leave_kind === null ? (
+                      <Badge text={r.badge} />
+                    ) : null}
                     <ManualRow
                       as="div"
                       item={r.item}
