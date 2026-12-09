@@ -364,7 +364,12 @@ export type ListRow = {
   incidentStatus?: "미처리" | "처리중" | "처리완료" | "보류";
   /** incident-reports (경위서) — 결재 상태 */
   incidentReportStatus?:
-    "draft" | "pending_approval" | "approved" | "rejected" | "sent";
+    | "draft"
+    | "pending_approval"
+    | "pending_director"
+    | "approved"
+    | "rejected"
+    | "sent";
   /** incident-reports — 수신대학 */
   incidentReportUniversity?: string;
   incidentReportServiceName?: string;

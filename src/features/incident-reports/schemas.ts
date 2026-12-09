@@ -3,6 +3,7 @@ import { z } from "zod";
 export const REPORT_STATUS_VALUES = [
   "draft",
   "pending_approval",
+  "pending_director",
   "approved",
   "rejected",
   "sent",
@@ -12,7 +13,7 @@ export type ReportStatus = z.infer<typeof reportStatusSchema>;
 
 /**
  * 경위서가 연결 사고를 라이브 미러하는 상태인지.
- * 승인·발송 전(draft/rejected/pending_approval)은 사고 현재값을 미러,
+ * 승인·발송 전(draft/rejected/pending_approval/pending_director)은 사고 현재값을 미러,
  * 승인·발송 후(approved/sent)는 동결 스냅샷(report 값)을 사용한다.
  * (회귀 방지: 승인대기가 빠지면 승인 대기 중 사고 수정이 반영 안 돼 stale.)
  */
@@ -20,13 +21,15 @@ export function isReportLiveMirrored(status: ReportStatus): boolean {
   return (
     status === "draft" ||
     status === "rejected" ||
-    status === "pending_approval"
+    status === "pending_approval" ||
+    status === "pending_director"
   );
 }
 
 export const REPORT_STATUS_LABEL: Record<ReportStatus, string> = {
   draft: "작성 중",
   pending_approval: "승인대기",
+  pending_director: "부장승인대기",
   approved: "승인완료",
   rejected: "반려",
   sent: "발송완료",
@@ -62,6 +65,8 @@ export const incidentReportRowSchema = z.object({
   approver_email: z.string().email().nullable(),
   approver_role: z.string().nullable().default(null),
   director_name: z.string().nullable(),
+  /** 부장 승인자 메일 — 2단계 승인(pending_director)의 권한 판정. 서버만 쓴다. */
+  director_email: z.string().email().nullable(),
   director_role: z.string().nullable().default(null),
   ceo_name: z.string().nullable(),
   ceo_role: z.string().nullable().default(null),

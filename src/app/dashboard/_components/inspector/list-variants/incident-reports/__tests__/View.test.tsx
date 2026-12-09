@@ -150,6 +150,7 @@ describe("IncidentReportView 결재라인", () => {
       approver_email: null,
       approver_role: "팀장",
       director_name: "허승철",
+      director_email: null,
       director_role: "부장",
       ceo_name: "이이화",
       ceo_role: "이사",

@@ -20,6 +20,7 @@ const sample: IncidentReportRow = {
   approver_email: "hsc@example.com",
   approver_role: "팀장",
   director_name: "본부장",
+  director_email: null,
   director_role: "본부장",
   ceo_name: "사장",
   ceo_role: "사장",
