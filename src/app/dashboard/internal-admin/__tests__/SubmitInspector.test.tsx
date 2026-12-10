@@ -109,6 +109,62 @@ describe("SubmitInspector", () => {
     expect(screen.queryByText("아직 판독 결과가 없습니다")).toBeNull();
   });
 
+  it("대기 중이면 진행 단계 — 요청 접수 완료, 회사 PC 판독 진행 중, 판정 대기", () => {
+    renderIt(
+      row({
+        status: "queued",
+        result: null,
+        verifiedAt: null,
+        requestedAt: new Date(NOW - 60_000).toISOString(),
+      }),
+    );
+    const steps = screen.getByRole("list", { name: "검증 진행" });
+    const items = within(steps).getAllByRole("listitem");
+    expect(items.map((li) => li.getAttribute("data-state"))).toEqual([
+      "done",
+      "current",
+      "todo",
+    ]);
+    expect(within(items[0]).getByText("요청 접수")).toBeTruthy();
+    expect(within(items[1]).getByText("회사 PC 판독")).toBeTruthy();
+    expect(within(items[2]).getByText("판정·결과")).toBeTruthy();
+    expect(
+      within(items[1]).getByText(/회사 PC가 가져가길 기다리는 중/),
+    ).toBeTruthy();
+  });
+
+  it("판독 중이면 회사 PC 판독 단계에 시작 시각을 적는다", () => {
+    renderIt(
+      row({
+        status: "verifying",
+        result: null,
+        verifiedAt: null,
+        claimedAt: new Date(NOW - 2 * 60_000).toISOString(),
+      }),
+    );
+    const steps = screen.getByRole("list", { name: "검증 진행" });
+    expect(
+      within(steps).getByText(/회사 PC가 판독하는 중 \(.+ 시작, 2분째\)/),
+    ).toBeTruthy();
+  });
+
+  it("다시 검증 중이면 지난 판독 결과 대신 진행 단계를 보여 준다", () => {
+    renderIt(
+      row({
+        status: "queued",
+        requestedAt: new Date(NOW - 60_000).toISOString(),
+      }),
+    );
+    expect(screen.getByRole("list", { name: "검증 진행" })).toBeTruthy();
+    expect(screen.queryByText("이용증명원")).toBeNull();
+  });
+
+  it("통과하면 진행 단계 대신 결과와 발송 폼이 같은 자리에 나온다", () => {
+    renderIt(row());
+    expect(screen.queryByRole("list", { name: "검증 진행" })).toBeNull();
+    expect(screen.getByRole("button", { name: "발송" })).toBeTruthy();
+  });
+
   it("쪽 순서표 — 쪽·서류·발급일", () => {
     renderIt(row());
     const table = screen.getByRole("table");

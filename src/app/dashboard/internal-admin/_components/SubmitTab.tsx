@@ -18,26 +18,47 @@ import {
 
 const HEADS = ["학교", "위치", "검증", "최종 검증", "동작"];
 
-/** 진행 중인 행이 있을 때 목록을 다시 받는 간격 — 판독 한 건이 몇 분 걸려 이보다 촘촘할 필요가 없다. */
+/**
+ * 진행 중인 행이 있을 때 목록을 다시 받는 간격. 인스펙터가 그 파일을 보고 있으면 촘촘히 —
+ * 판독은 20초 남짓이라 끝나는 순간 그 자리에서 발송 폼이 떠야 한다. 목록만 보고 있으면 느슨히
+ * (새로고침마다 SharePoint 목록을 다시 읽는다).
+ */
+const REFRESH_WATCHING_MS = 5_000;
 const REFRESH_MS = 15_000;
 const IN_PROGRESS = new Set(["queued", "verifying", "sending"]);
 
 /** 대기·판독·발송 중인 행이 있으면 주기적으로 서버 목록을 다시 그린다. */
-function useRefreshWhileInProgress(rows: SubmitListRow[]) {
+function useRefreshWhileInProgress(
+  rows: SubmitListRow[],
+  selected: SubmitListRow | null,
+) {
   const router = useRouter();
   const active = rows.some((r) => IN_PROGRESS.has(r.status));
+  const watching = selected !== null && IN_PROGRESS.has(selected.status);
   useEffect(() => {
     if (!active) return;
-    const id = setInterval(() => router.refresh(), REFRESH_MS);
+    const id = setInterval(
+      () => router.refresh(),
+      watching ? REFRESH_WATCHING_MS : REFRESH_MS,
+    );
     return () => clearInterval(id);
-  }, [active, router]);
+  }, [active, watching, router]);
 }
 
 const BUTTON =
   "border border-line-soft bg-paper px-2.5 py-1 text-xs text-ink hover:border-ink hover:bg-ink hover:text-cream disabled:cursor-not-allowed disabled:opacity-50";
 
-/** [서류 검증] — 행 선택(인스펙터)과 섞이지 않게 클릭을 행으로 올리지 않는다. */
-function VerifyAction({ row, now }: { row: SubmitListRow; now: number }) {
+/** [서류 검증] — 클릭을 행으로 올리지 않고, 접수되면 그 파일의 인스펙터를 직접 연다. */
+function VerifyAction({
+  row,
+  now,
+  onRequested,
+}: {
+  row: SubmitListRow;
+  now: number;
+  /** 요청이 접수되면 그 파일의 인스펙터를 열어 진행을 보여 준다 */
+  onRequested: () => void;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -60,8 +81,10 @@ function VerifyAction({ row, now }: { row: SubmitListRow; now: number }) {
     setError(null);
     startTransition(async () => {
       const res = await requestVerify(row.itemId);
-      if (res.ok) router.refresh();
-      else setError(res.error);
+      if (res.ok) {
+        onRequested();
+        router.refresh();
+      } else setError(res.error);
     });
   };
 
@@ -100,8 +123,8 @@ export function SubmitTab({
   senderName: string;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  useRefreshWhileInProgress(rows);
   const selected = rows.find((r) => r.itemId === selectedId) ?? null;
+  useRefreshWhileInProgress(rows, selected);
   const drawerPadding = selected ? "md:pr-[340px]" : "";
 
   return (
@@ -159,7 +182,11 @@ export function SubmitTab({
                         {kstDateTime(r.verifiedAt)}
                       </td>
                       <td className="px-3 py-2">
-                        <VerifyAction row={r} now={now} />
+                        <VerifyAction
+                          row={r}
+                          now={now}
+                          onRequested={() => setSelectedId(r.itemId)}
+                        />
                       </td>
                     </tr>
                   ))}

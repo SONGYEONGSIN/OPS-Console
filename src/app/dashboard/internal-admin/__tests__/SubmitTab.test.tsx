@@ -241,11 +241,42 @@ describe("SubmitTab", () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
-  it("[서류 검증] 클릭은 행 선택(인스펙터)을 열지 않는다", async () => {
+  it("[서류 검증] 이 접수되면 그 파일의 인스펙터를 열어 진행을 보여 준다", async () => {
     requestVerify.mockResolvedValue({ ok: true });
     render(<SubmitTab rows={[row()]} now={NOW} senderName="홍길동" />);
     fireEvent.click(screen.getByRole("button", { name: "서류 검증" }));
+    expect(await screen.findByText("인스펙터 · 제출서류")).toBeTruthy();
+  });
+
+  it("[서류 검증] 이 거절되면 인스펙터를 열지 않는다", async () => {
+    requestVerify.mockResolvedValue({ ok: false, error: "권한이 없습니다" });
+    render(<SubmitTab rows={[row()]} now={NOW} senderName="홍길동" />);
+    fireEvent.click(screen.getByRole("button", { name: "서류 검증" }));
+    await screen.findByText("권한이 없습니다");
     expect(screen.queryByText("인스펙터 · 제출서류")).toBeNull();
+  });
+
+  it("인스펙터가 진행 중인 파일을 보고 있으면 5초마다 새로고침한다", () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <SubmitTab
+          rows={[
+            row({
+              status: "verifying",
+              claimedAt: new Date(NOW).toISOString(),
+            }),
+          ]}
+          now={NOW}
+          senderName="홍길동"
+        />,
+      );
+      fireEvent.click(rowOf("가나대학교"));
+      vi.advanceTimersByTime(5_000);
+      expect(refresh).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("행을 누르면 인스펙터가 열린다", () => {
