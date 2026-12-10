@@ -140,8 +140,10 @@ export async function getDownloadUrl(
   itemId: string,
 ): Promise<{ ok: true; url: string; eTag: string } | Fail> {
   try {
+    // `content.downloadUrl` 로 골라야 응답에 `@microsoft.graph.downloadUrl` 이 실린다 —
+    // $select 에 그 이름을 그대로 쓰면 Graph 가 조용히 빼고 준다(운영 실측 2026-12-11).
     const res = await fetch(
-      `${GRAPH}/drives/${driveId}/items/${itemId}?$select=id,eTag,@microsoft.graph.downloadUrl`,
+      `${GRAPH}/drives/${driveId}/items/${itemId}?$select=id,eTag,content.downloadUrl`,
       { headers: await authHeader() },
     );
     if (!res.ok) return failOf(res, "getDownloadUrl");
