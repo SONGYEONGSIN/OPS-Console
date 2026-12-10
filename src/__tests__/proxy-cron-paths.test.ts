@@ -37,6 +37,8 @@ const SESSIONLESS_ROUTES = [
   "/api/assignments/propose-request",
   // SMS 현황 최신화 큐 — 회사 PC 폴러가 claim 하고 결과를 보고한다(CRON_SECRET).
   "/api/sms-status-refresh/request",
+  // 학교 제출서류 판독 큐 — 회사 PC 폴러가 claim 하고 결과를 보고한다(CRON_SECRET).
+  "/api/sms-doc-verify",
 ];
 
 describe("proxy — 세션 없는 창구", () => {
