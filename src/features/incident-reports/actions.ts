@@ -293,7 +293,7 @@ export async function submitForApproval(
   const supabase = await createClient();
   const { data: rep } = await supabase
     .from("incident_reports")
-    .select("author_email,approver_email,incident_id")
+    .select("author_email,approver_email,director_name,director_email,incident_id")
     .eq("id", id)
     .maybeSingle();
   if (!rep) return { ok: false, error: "경위서를 찾을 수 없습니다." };
@@ -302,8 +302,10 @@ export async function submitForApproval(
   }
   // 승인자가 없으면 아무도 승인할 수 없어 영구 대기가 된다 — 다시 계산하고,
   // 그래도 없으면 제출 단계에서 막는다. 찾으면 상태 전이와 같은 update 로 저장한다.
+  // 부장 이름만 있고 메일이 없는 결재선(부장 단계 도입 전에 만든 경위서)도 다시 계산한다 —
+  // 그대로 두면 팀장 승인이 '부장 미지정' 으로 처리돼 부장 단계를 건너뛴다.
   let chainPatch = {};
-  if (!rep.approver_email) {
+  if (!rep.approver_email || (rep.director_name && !rep.director_email)) {
     const re = await recomputeChainColumns(supabase, rep);
     if (!re.ok) return { ok: false, error: re.error };
     chainPatch = re.cols;
@@ -354,16 +356,18 @@ export async function approveIncidentReport(
   }
 
   // 팀장 단계면 부장이 따로 있을 때 부장 대기로 넘기고, 동결은 최종 승인 때만 한다.
-  const isTeamStage = rep.status === "pending_approval";
-  const next = isTeamStage ? statusAfterTeamApproval(rep) : "approved";
-  if (next === "pending_director") {
-    return forwardToDirector(id, rep.title, me.email);
+  // 부장이 비활성(퇴사·휴직)이면 아무도 승인 못 하는 대기가 되므로 바로 승인한다.
+  let logMsg = "최종 승인";
+  if (rep.status === "pending_approval") {
+    if (!rep.director_email) {
+      logMsg = "팀장 승인 — 부장 미지정으로 바로 승인";
+    } else if (statusAfterTeamApproval(rep) === "pending_director") {
+      if (await isActiveOperator(supabase, rep.director_email)) {
+        return forwardToDirector(id, rep.title, me.email);
+      }
+      logMsg = "팀장 승인 — 부장 비활성으로 바로 승인";
+    }
   }
-  const logMsg = !isTeamStage
-    ? "최종 승인"
-    : rep.director_email
-      ? "최종 승인"
-      : "팀장 승인 — 부장 미지정으로 바로 승인";
 
   // 승인 시 동결 — 연결 사고의 공유 필드를 경위서 스냅샷 컬럼으로 복사한다.
   // 이후 사고를 수정해도 승인된 경위서는 불변(스냅샷 표시).
@@ -414,6 +418,19 @@ export async function approveIncidentReport(
     revalidatePath(PATH);
   }
   return r;
+}
+
+/** 결재선의 그 사람이 지금 승인할 수 있는(활성) 운영자인지. 행이 없으면 아니다. */
+async function isActiveOperator(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  email: string,
+): Promise<boolean> {
+  const { data } = await supabase
+    .from("operators")
+    .select("status")
+    .eq("email", email)
+    .maybeSingle();
+  return data?.status === "active";
 }
 
 /** 팀장 승인 → 부장 승인 대기. 아직 최종 승인이 아니라 사고 값을 동결하지 않는다. */

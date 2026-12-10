@@ -1015,3 +1015,64 @@ describe("승인 알림 메일", () => {
     expect(mockSendApprovalNotice).not.toHaveBeenCalled();
   });
 });
+
+describe("리뷰 반영 — 부장 메일이 빈 결재선", () => {
+  const LEAD = "lead@jinhakapply.com";
+  const DIRECTOR = "director@jinhakapply.com";
+
+  it("부장 이름은 있는데 메일이 없으면(배포 전 생성) 제출 때 결재선을 다시 계산한다", async () => {
+    mockGetCurrentOperator.mockResolvedValue(meOperator);
+    mockSelectMaybeSingle
+      .mockReturnValueOnce({
+        data: {
+          author_email: meOperator.email,
+          approver_email: LEAD,
+          director_name: "허승철",
+          director_email: null,
+          incident_id: null,
+        },
+        error: null,
+      })
+      .mockReturnValueOnce({ data: { status: "draft" }, error: null });
+    mockResolveApprovalChain.mockResolvedValue({
+      author: { name: "나", email: meOperator.email, phone: null },
+      approver: { name: "팀장", email: LEAD, role: "팀장" },
+      director: { name: "허승철", email: DIRECTOR, role: "부장" },
+      ceo: null,
+    });
+    mockAdminUpdateResult.mockReturnValue({
+      data: { ...baseRow, status: "pending_approval" },
+      error: null,
+    });
+
+    const r = await submitForApproval(baseRow.id);
+
+    expect(r.ok).toBe(true);
+    expect(adminUpdatePatches[0]).toMatchObject({
+      status: "pending_approval",
+      director_email: DIRECTOR,
+    });
+  });
+
+  it("부장이 비활성이면 부장 대기로 보내지 않고 바로 승인한다(아무도 승인 못 하는 대기 방지)", async () => {
+    mockGetCurrentOperator.mockResolvedValue({ ...meOperator, email: LEAD });
+    mockOperatorRow.mockReturnValue({ data: { status: "inactive" }, error: null });
+    mockSelectMaybeSingle
+      .mockReturnValueOnce({
+        data: { status: "pending_approval", approver_email: LEAD, director_email: DIRECTOR, title: "t" },
+        error: null,
+      })
+      .mockReturnValueOnce({ data: { status: "pending_approval" }, error: null });
+    mockAdminUpdateResult.mockReturnValue({
+      data: { ...baseRow, status: "approved" },
+      error: null,
+    });
+
+    await approveIncidentReport(baseRow.id);
+
+    expect((adminUpdatePatches[0] as Record<string, unknown>).status).toBe("approved");
+    expect(mockLogActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ msg: "팀장 승인 — 부장 비활성으로 바로 승인" }),
+    );
+  });
+});

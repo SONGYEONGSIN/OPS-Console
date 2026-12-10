@@ -168,8 +168,9 @@ export async function incidentIdsWithPendingApprovalFor(
     .from("incident_reports")
     .select("incident_id")
     .or(
-      `and(status.eq.pending_approval,approver_email.eq.${approverEmail}),` +
-        `and(status.eq.pending_director,director_email.eq.${approverEmail})`,
+      // 값은 따옴표로 감싼다 — 메일에 `,` `(` `)` 가 섞여도 필터가 갈라지지 않게.
+      `and(status.eq.pending_approval,approver_email.eq."${approverEmail}"),` +
+        `and(status.eq.pending_director,director_email.eq."${approverEmail}")`,
     );
   const rows = (data ?? []) as { incident_id: string | null }[];
   return rows

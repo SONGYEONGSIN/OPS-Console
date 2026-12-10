@@ -35,13 +35,25 @@ const KIND_LEAD: Record<ApprovalNoticeKind, string> = {
   approved: "아래 경위서의 승인이 끝났습니다. 대학에 발송할 수 있습니다.",
 };
 
+/** 메일 링크 주소 — 다른 메일(주간보고 알림·뉴스레터)과 같은 env·기본값. 상대경로는 메일에서 깨진다. */
+function appBaseUrl(): string {
+  return (
+    process.env.NEXT_PUBLIC_APP_URL ??
+    process.env.FOLIO_BASE_URL ??
+    "http://localhost:3000"
+  ).replace(/\/+$/, "");
+}
+
+/** Graph 가 응답하지 않을 때 결재 처리(로그·화면 갱신)를 붙잡지 않게 끊는 시간. */
+const SEND_TIMEOUT_MS = 15_000;
+
 /** 요청 종류는 승인 대기 목록으로, 결과 종류는 사고보고 목록으로 보낸다. */
 function linkFor(kind: ApprovalNoticeKind): string {
   const path =
     kind === "request" || kind === "director-request"
       ? "/dashboard/incidents?report=pending"
       : "/dashboard/incidents";
-  return `${process.env.NEXT_PUBLIC_APP_URL ?? ""}${path}`;
+  return `${appBaseUrl()}${path}`;
 }
 
 function esc(s: string): string {
@@ -95,19 +107,31 @@ export async function sendApprovalNotice(
   if (process.env.MAIL_DRY_RUN === "true") return { status: "dry_run" };
 
   const { subject, html } = buildApprovalNoticeMail(n);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<ApprovalNoticeResult>((resolve) => {
+    timer = setTimeout(
+      () => resolve({ status: "failed", error: "메일 발송 시간 초과(15초)" }),
+      SEND_TIMEOUT_MS,
+    );
+  });
   try {
-    const r = await sendGraphMail({
+    const send = sendGraphMail({
       senderUserId: n.senderEmail,
       toEmail: n.to.email,
       toName: n.to.name,
       subject,
       html,
-    });
-    return r.ok ? { status: "sent" } : { status: "failed", error: r.error };
+    }).then(
+      (r): ApprovalNoticeResult =>
+        r.ok ? { status: "sent" } : { status: "failed", error: r.error },
+    );
+    return await Promise.race([send, timeout]);
   } catch (e) {
     return {
       status: "failed",
       error: e instanceof Error ? e.message : String(e),
     };
+  } finally {
+    clearTimeout(timer);
   }
 }

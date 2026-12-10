@@ -22,13 +22,15 @@ alter table public.incident_reports
 
 -- 기존 행: 결재선에 이름만 있던 부장을 운영자 메일로 채운다. 승인 대기 중인 경위서가
 -- 팀장 승인 뒤 부장에게 넘어가야 하기 때문이다. 영업팀 부장은 결재선에 들지 않는다.
+-- 결재가 끝난 행(approved·sent)은 채우지 않는다 — 서명한 적 없는 부장에게 승인 취소 권한이 생긴다.
 update public.incident_reports r
    set director_email = o.email
   from public.operators o
  where o.name = r.director_name
    and o.role = '부장'
    and coalesce(o.team, '') <> '영업팀'
-   and r.director_email is null;
+   and r.director_email is null
+   and r.status in ('draft', 'pending_approval', 'rejected');
 
 notify pgrst, 'reload schema';
 

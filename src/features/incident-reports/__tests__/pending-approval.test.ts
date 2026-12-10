@@ -54,8 +54,8 @@ describe("incidentIdsWithPendingApprovalFor", () => {
     const r = await incidentIdsWithPendingApprovalFor("lead@example.com");
     expect(r).toEqual(["a", "b"]);
     expect(orCalls).toEqual([
-      "and(status.eq.pending_approval,approver_email.eq.lead@example.com)," +
-        "and(status.eq.pending_director,director_email.eq.lead@example.com)",
+      'and(status.eq.pending_approval,approver_email.eq."lead@example.com"),' +
+        'and(status.eq.pending_director,director_email.eq."lead@example.com")',
     ]);
   });
 

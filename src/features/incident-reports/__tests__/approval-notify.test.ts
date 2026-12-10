@@ -175,3 +175,24 @@ describe("sendApprovalNotice", () => {
     expect(r).toEqual({ status: "failed", error: "boom" });
   });
 });
+
+describe("리뷰 반영", () => {
+  it("NEXT_PUBLIC_APP_URL 이 없으면 다른 메일과 같은 기본 주소로 절대 링크를 만든다", () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", undefined as unknown as string);
+    vi.stubEnv("FOLIO_BASE_URL", undefined as unknown as string);
+    const { html } = buildApprovalNoticeMail(base);
+    expect(html).toContain('href="http://localhost:3000/dashboard/incidents?report=pending"');
+  });
+
+  it("Graph 가 응답하지 않으면 시간 초과로 failed — 결재 처리를 붙잡지 않는다", async () => {
+    vi.useFakeTimers();
+    try {
+      mockSendGraphMail.mockReturnValue(new Promise(() => {}));
+      const p = sendApprovalNotice(base);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(await p).toEqual({ status: "failed", error: "메일 발송 시간 초과(15초)" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

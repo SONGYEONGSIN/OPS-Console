@@ -43,9 +43,9 @@ describe("20261210 경위서 부장 승인 마이그레이션", () => {
     expect(s).not.toMatch(/grant[^;]*director_email/);
   });
 
-  it("기존 행의 부장 메일을 이름으로 채운다(영업팀 부장 제외)", () => {
+  it("아직 결재가 끝나지 않은 행만 부장 메일을 이름으로 채운다(영업팀 부장 제외)", () => {
     expect(sql()).toMatch(
-      /update public\.incident_reports r set director_email = o\.email from public\.operators o where o\.name = r\.director_name and o\.role = '부장' and coalesce\(o\.team, ?''\) <> '영업팀' and r\.director_email is null/,
+      /update public\.incident_reports r set director_email = o\.email from public\.operators o where o\.name = r\.director_name and o\.role = '부장' and coalesce\(o\.team, ?''\) <> '영업팀' and r\.director_email is null and r\.status in \( ?'draft', ?'pending_approval', ?'rejected' ?\)/,
     );
   });
 
