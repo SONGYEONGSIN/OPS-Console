@@ -22,8 +22,8 @@ export type ApprovalChain = {
   author: { name: string; email: string; phone: string | null };
   /** 팀장 — 승인자. 운영1팀처럼 팀장이 없으면 같은 팀 부장이 겸임한다. */
   approver: { name: string; email: string; role: string } | null;
-  /** 부장 (저장 칼럼 director_*) */
-  director: { name: string; role: string } | null;
+  /** 부장 (저장 칼럼 director_*) — 팀장과 다른 사람이면 두 번째 승인자 */
+  director: { name: string; email: string; role: string } | null;
   /** 본부장 (저장 칼럼 ceo_*) — 영업팀 밖 role 이사. */
   ceo: { name: string; role: string } | null;
 };
@@ -56,7 +56,9 @@ export function pickApprovalChain(duty: OperatorLite, everyone: OperatorLite[]):
     approver: teamLead
       ? { name: teamLead.name, email: teamLead.email, role: teamLead.role }
       : null,
-    director: director ? { name: director.name, role: director.role } : null,
+    director: director
+      ? { name: director.name, email: director.email, role: director.role }
+      : null,
     ceo: ceo ? { name: ceo.name, role: ceo.role } : null,
   };
 }
@@ -153,7 +155,8 @@ export function buildReportStatusMap(
 }
 
 /**
- * 팀장 결재 큐 — 본인이 승인자인 `pending_approval` 경위서의 incident_id 목록.
+ * 결재 큐 — 본인이 지금 단계의 승인자인 경위서의 incident_id 목록
+ * (팀장 대기 `pending_approval` 의 팀장 + 부장 대기 `pending_director` 의 부장, approval-flow 와 같은 판정).
  * 경위서 메뉴 제거 후 사고보고 목록의 `승인 대기` 칩 필터 소스. 빈 email → [].
  */
 export async function incidentIdsWithPendingApprovalFor(
@@ -164,8 +167,11 @@ export async function incidentIdsWithPendingApprovalFor(
   const { data } = await supabase
     .from("incident_reports")
     .select("incident_id")
-    .eq("status", "pending_approval")
-    .eq("approver_email", approverEmail);
+    .or(
+      // 값은 따옴표로 감싼다 — 메일에 `,` `(` `)` 가 섞여도 필터가 갈라지지 않게.
+      `and(status.eq.pending_approval,approver_email.eq."${approverEmail}"),` +
+        `and(status.eq.pending_director,director_email.eq."${approverEmail}")`,
+    );
   const rows = (data ?? []) as { incident_id: string | null }[];
   return rows
     .map((r) => r.incident_id)

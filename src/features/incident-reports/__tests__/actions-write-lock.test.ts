@@ -120,6 +120,10 @@ vi.mock("@/lib/supabase/admin", () => ({
   })),
 }));
 vi.mock("../sharepoint-register", () => ({}));
+// 알림 메일은 이 테스트의 관심(쓰기 경로)이 아니다 — 실제 발송 모듈을 부르지 않는다.
+vi.mock("../approval-notify", () => ({
+  sendApprovalNotice: vi.fn(async () => ({ status: "skipped" })),
+}));
 
 import {
   createIncidentReport,
@@ -388,14 +392,23 @@ describe("상태 전이 — admin client 로 쓰고 update 에 상태 조건을 
       name: "approveIncidentReport",
       run: () => approveIncidentReport(baseRow.id),
       me: meOperator,
-      rep: { approver_email: meOperator.email, title: "t", incident_id: null },
+      rep: {
+        status: "pending_approval",
+        approver_email: meOperator.email,
+        title: "t",
+        incident_id: null,
+      },
       from: ["pending_approval"],
     },
     {
       name: "rejectIncidentReport",
       run: () => rejectIncidentReport(baseRow.id, "보완"),
       me: meOperator,
-      rep: { approver_email: meOperator.email, title: "t" },
+      rep: {
+        status: "pending_approval",
+        approver_email: meOperator.email,
+        title: "t",
+      },
       from: ["pending_approval"],
     },
     {

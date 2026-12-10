@@ -86,7 +86,7 @@ export default async function IncidentsPage({
   const reportPending = params.report === "pending";
   const reportApproved = params.report === "approved";
 
-  // 결재 칩: 승인 대기(본인이 승인자인 pending_approval) / 승인 완료(approved 전체).
+  // 결재 칩: 승인 대기(본인이 지금 단계 승인자 — 팀장 대기·부장 대기) / 승인 완료(approved 전체).
   // 집합이 작으므로 페이지네이션 없이 일괄 조회 (정규 listIncidents 대체).
   let dbRows;
   let total;

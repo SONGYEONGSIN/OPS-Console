@@ -55,9 +55,8 @@ export async function sendIncidentReport(
     return { ok: false, error: "발송 권한이 없습니다." };
   }
 
-  // 담당자·결재라인 스냅샷 확정 — 화면(상세 페이지)은 사고 담당자 + 라이브 결재라인을
-  // 매번 새로 계산해 보여주는데 문서는 저장값을 쓴다. 그대로 두면 화면에서 본 것과
-  // 다른 공문이 나가므로(공문관리대장 작성자도 사고 담당자 기준), 발송 시점에 맞춰 굳힌다.
+  // 담당자·결재라인 스냅샷 확정 — 담당자는 사고 기준(공문관리대장 작성자도 같다),
+  // 결재라인은 저장값 우선(빈 칸만 지금 조직으로 보강). 화면과 같은 값으로 발송 시점에 굳힌다.
   const incident = rep.incident_id
     ? await getIncidentById(rep.incident_id).catch(() => null)
     : null;
@@ -67,12 +66,14 @@ export async function sendIncidentReport(
   const snapshot = {
     author_name: dutyName,
     author_email: dutyEmail,
-    approver_name: chain?.approver?.name ?? rep.approver_name,
-    approver_role: chain?.approver?.role ?? rep.approver_role,
-    director_name: chain?.director?.name ?? rep.director_name,
-    director_role: chain?.director?.role ?? rep.director_role,
-    ceo_name: chain?.ceo?.name ?? rep.ceo_name,
-    ceo_role: chain?.ceo?.role ?? rep.ceo_role,
+    // 결재라인은 저장값이 먼저다 — 팀장·부장은 실제로 승인한 사람이라(권한도 저장값으로 판정),
+    // 지금 조직으로 덮으면 승인하지 않은 사람 이름이 공문에 찍힌다. 빈 칸만 지금 조직으로 채운다.
+    approver_name: rep.approver_name ?? chain?.approver?.name ?? null,
+    approver_role: rep.approver_role ?? chain?.approver?.role ?? null,
+    director_name: rep.director_name ?? chain?.director?.name ?? null,
+    director_role: rep.director_role ?? chain?.director?.role ?? null,
+    ceo_name: rep.ceo_name ?? chain?.ceo?.name ?? null,
+    ceo_role: rep.ceo_role ?? chain?.ceo?.role ?? null,
   };
   await admin.from("incident_reports").update(snapshot).eq("id", rep.id);
   const sending = { ...rep, ...snapshot };

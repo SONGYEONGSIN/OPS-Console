@@ -150,6 +150,8 @@ describe("IncidentReportView 결재라인", () => {
       approver_email: null,
       approver_role: "팀장",
       director_name: "허승철",
+      director_email: null,
+      team_approved_at: null,
       director_role: "부장",
       ceo_name: "이이화",
       ceo_role: "이사",
@@ -175,5 +177,37 @@ describe("IncidentReportView 결재라인", () => {
     expect(screen.queryByText("사장")).toBeNull();
     // 라벨은 고정 — 저장 직책(이사)을 라벨로 쓰지 않는다
     expect(screen.queryByText("이사")).toBeNull();
+  });
+});
+
+describe("IncidentReportView 2단계 승인", () => {
+  it("부장 승인 대기 + 지금 단계 승인자(부장) → 승인·반려 버튼", async () => {
+    mockApprove.mockResolvedValue({ ok: true });
+    render(
+      <IncidentReportView
+        row={{ ...baseRow, incidentReportStatus: "pending_director", incidentReportIsApprover: true }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "승인" }));
+    await waitFor(() => expect(mockApprove).toHaveBeenCalledWith(baseRow.id));
+    expect(screen.getByRole("button", { name: "반려" })).toBeInTheDocument();
+  });
+
+  it("부장 승인 대기인데 내가 지금 단계 승인자가 아니면(팀장) 버튼 없음", () => {
+    render(
+      <IncidentReportView
+        row={{ ...baseRow, incidentReportStatus: "pending_director", incidentReportIsApprover: false }}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "승인" })).toBeNull();
+  });
+
+  it("승인완료면 결재선의 팀장·부장(isSigner)에게 승인 취소가 보인다", () => {
+    render(
+      <IncidentReportView
+        row={{ ...baseRow, incidentReportStatus: "approved", incidentReportIsSigner: true }}
+      />,
+    );
+    expect(screen.getByRole("button", { name: /승인 취소/ })).toBeInTheDocument();
   });
 });

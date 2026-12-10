@@ -61,6 +61,8 @@ const APPROVED_REPORT = {
   draft_date: "2026-06-01",
   approver_name: null,
   director_name: null,
+  director_email: null,
+  team_approved_at: null,
   ceo_name: null,
   doc_number: null,
   apology: null,
@@ -309,7 +311,7 @@ describe("sendIncidentReport — 발송 직전 스냅샷 확정", () => {
   // 사고와 연결된 경위서 — 담당자 스냅샷은 사고의 assignee에서 온다.
   const LINKED = { ...APPROVED_REPORT, incident_id: "inc-1" };
 
-  async function send(report = LINKED) {
+  async function send(report: Record<string, unknown> & { id: string } = LINKED) {
     (getCurrentOperator as ReturnType<typeof vi.fn>).mockResolvedValue(me);
     const built = buildAdminMock(report);
     (createAdminClient as ReturnType<typeof vi.fn>).mockReturnValue(
@@ -325,7 +327,7 @@ describe("sendIncidentReport — 발송 직전 스냅샷 확정", () => {
     return { r, ...built };
   }
 
-  it("사고 담당자와 라이브 결재라인을 DB에 확정한다", async () => {
+  it("사고 담당자와 (빈) 결재라인을 지금 조직 기준으로 채워 DB에 확정한다", async () => {
     const { updates } = await send();
     const snapshot = updates.find((u) => "author_name" in u);
     expect(snapshot).toMatchObject({
@@ -338,6 +340,25 @@ describe("sendIncidentReport — 발송 직전 스냅샷 확정", () => {
       ceo_name: "이이화",
       ceo_role: "이사",
     });
+  });
+
+  it("결재라인은 저장값(실제 승인한 사람)을 지키고, 빈 칸만 지금 조직으로 채운다", async () => {
+    const { updates } = await send({
+      ...LINKED,
+      approver_name: "박팀장",
+      approver_role: "팀장",
+      director_name: "김부장",
+      director_role: "부장",
+    });
+    const snapshot = updates.find((u) => "author_name" in u);
+    expect(snapshot).toMatchObject({
+      approver_name: "박팀장",
+      director_name: "김부장",
+      ceo_name: "이이화",
+    });
+    const pdfArg = (renderIncidentReportPdf as ReturnType<typeof vi.fn>).mock
+      .calls[0][0] as Record<string, unknown>;
+    expect(pdfArg).toMatchObject({ approverName: "박팀장", directorName: "김부장" });
   });
 
   it("확정한 값으로 문서를 만든다 — 저장 스냅샷과 문서가 어긋나지 않게", async () => {

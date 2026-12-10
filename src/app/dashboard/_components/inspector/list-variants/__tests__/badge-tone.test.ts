@@ -160,6 +160,7 @@ describe("경위서·회의록 상태 톤", () => {
     expect(REPORT_STATUS_TONE.sent).toBe(BADGE_TONE.done);
     expect(REPORT_STATUS_TONE.draft).toBe(BADGE_TONE.progress);
     expect(REPORT_STATUS_TONE.pending_approval).toBe(BADGE_TONE.idle);
+    expect(REPORT_STATUS_TONE.pending_director).toBe(BADGE_TONE.idle);
   });
 
   it("회의록: 작성 중은 진행, 발송은 완료다", () => {

@@ -89,6 +89,8 @@ describe("pickApprovalChain — 담당자·팀장·부장·본부장", () => {
     expect(chain.approver?.name).toBe("송영신");
     expect(chain.approver?.email).toBe("y@x.com");
     expect(chain.director?.name).toBe("허승철");
+    // 부장 승인 단계(pending_director)의 권한 판정에 쓴다.
+    expect(chain.director?.email).toBe("h@x.com");
     expect(chain.ceo?.name).toBe("이이화");
   });
 

@@ -45,6 +45,7 @@ describe("getIncidentReportBundle", () => {
       recipients: [],
       approvalChain: null,
       isApprover: false,
+      isSigner: false,
       canSend: false,
       isAdmin: false,
     });
@@ -60,6 +61,7 @@ describe("getIncidentReportBundle", () => {
       recipients: [],
       approvalChain: null,
       isApprover: false,
+      isSigner: false,
       canSend: false,
       isAdmin: false,
     });
@@ -100,9 +102,12 @@ describe("getIncidentReportBundle", () => {
     expect(r.approvalChain).toBeNull();
   });
 
-  it("isApprover: approver_email === me.email 일 때 true", async () => {
+  it("isApprover: 팀장 승인 대기에서 내가 팀장이면 true", async () => {
     mockGetCurrentOperator.mockResolvedValue({ email: "l@x.com" });
-    mockGetByIncidentId.mockResolvedValue(sampleReport);
+    mockGetByIncidentId.mockResolvedValue({
+      ...sampleReport,
+      status: "pending_approval",
+    });
     mockListRecipientCandidates.mockResolvedValue([]);
     mockResolveApprovalChain.mockResolvedValue(null);
     const r = await getIncidentReportBundle(INCIDENT_ID);
@@ -130,5 +135,39 @@ describe("getIncidentReportBundle", () => {
     mockResolveApprovalChain.mockResolvedValue(null);
     const r = await getIncidentReportBundle(INCIDENT_ID);
     expect(r.canSend).toBe(true);
+  });
+});
+
+describe("getIncidentReportBundle — 2단계 승인", () => {
+  const withStage = (status: string) => ({
+    ...sampleReport,
+    status,
+    approver_email: "l@x.com",
+    director_email: "d@x.com",
+  });
+
+  it("부장 승인 대기에서는 부장만 isApprover", async () => {
+    mockGetByIncidentId.mockResolvedValue(withStage("pending_director"));
+    mockListRecipientCandidates.mockResolvedValue([]);
+    mockResolveApprovalChain.mockResolvedValue(null);
+
+    mockGetCurrentOperator.mockResolvedValue({ email: "d@x.com" });
+    expect((await getIncidentReportBundle(INCIDENT_ID)).isApprover).toBe(true);
+
+    mockGetCurrentOperator.mockResolvedValue({ email: "l@x.com" });
+    expect((await getIncidentReportBundle(INCIDENT_ID)).isApprover).toBe(false);
+  });
+
+  it("승인완료면 승인자는 아무도 아니고, 팀장·부장은 isSigner(승인 취소)", async () => {
+    mockGetByIncidentId.mockResolvedValue(withStage("approved"));
+    mockListRecipientCandidates.mockResolvedValue([]);
+    mockResolveApprovalChain.mockResolvedValue(null);
+
+    for (const email of ["l@x.com", "d@x.com"]) {
+      mockGetCurrentOperator.mockResolvedValue({ email });
+      const r = await getIncidentReportBundle(INCIDENT_ID);
+      expect(r.isApprover).toBe(false);
+      expect(r.isSigner).toBe(true);
+    }
   });
 });

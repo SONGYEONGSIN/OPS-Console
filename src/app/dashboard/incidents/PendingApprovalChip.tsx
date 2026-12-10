@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 /**
  * 사고보고 목록 — `승인 대기` 칩 (팀장 결재 큐 대체).
  *
- * `?report=pending` 으로 본인이 승인자인 pending_approval 경위서가 달린 사고만 필터.
+ * `?report=pending` 으로 본인이 지금 단계 승인자인(팀장 대기·부장 대기) 경위서가 달린 사고만 필터.
  * 활성 시 ScopeChips 와 동일한 active/inactive 스타일(font-bold text-ink / text-muted).
  * 토글 — 활성 시 클릭하면 report 해제(전체로 복귀). ScopeChips 는 report 를 보존하므로
  * 이 칩이 유일한 해제 경로다.

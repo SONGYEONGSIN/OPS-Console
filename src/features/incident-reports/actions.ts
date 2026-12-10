@@ -8,6 +8,8 @@ import { logActivity } from "@/features/worklog/log";
 import { resolveApprovalChain, type ApprovalChain } from "./queries";
 import { defaultApology } from "./apology";
 import { canCreateReport, canEditReport } from "./permissions";
+import { currentApproverEmail, statusAfterTeamApproval } from "./approval-flow";
+import { sendApprovalNotice, type ApprovalNoticeKind } from "./approval-notify";
 import {
   assignDocNumber,
   releaseDocNumber,
@@ -40,6 +42,7 @@ function chainColumns(chain: ApprovalChain | null) {
     approver_email: chain?.approver?.email ?? null,
     approver_role: chain?.approver?.role ?? null,
     director_name: chain?.director?.name ?? null,
+    director_email: chain?.director?.email ?? null,
     director_role: chain?.director?.role ?? null,
     ceo_name: chain?.ceo?.name ?? null,
     ceo_role: chain?.ceo?.role ?? null,
@@ -251,6 +254,36 @@ async function recomputeChainColumns(
   return { ok: true, cols: chainColumns(chain) };
 }
 
+/** 결재 칸의 사람 — 메일이 없으면 받을 사람이 없다(알림은 건너뛴다). */
+function person(email: string | null, name: string | null) {
+  return email ? { email, name: name ?? email } : null;
+}
+
+/**
+ * 결재 알림 메일 — 동작한 사람 메일함에서 보낸다. 실패해도 전이는 그대로 두고,
+ * 활동 로그 msg 에 붙일 꼬리말만 돌려준다(성공·건너뜀은 빈 문자열).
+ */
+async function notifyStep(
+  kind: ApprovalNoticeKind,
+  senderEmail: string,
+  to: { email: string; name: string } | null,
+  row: IncidentReportRow,
+  reason?: string,
+): Promise<string> {
+  const res = await sendApprovalNotice({
+    kind,
+    senderEmail,
+    to,
+    report: {
+      title: row.title,
+      university: row.recipient_university ?? null,
+      authorName: row.author_name,
+    },
+    ...(reason ? { reason } : {}),
+  });
+  return res.status === "failed" ? ` (알림 메일 실패: ${res.error})` : "";
+}
+
 export async function submitForApproval(
   id: string,
 ): Promise<ReportActionResult> {
@@ -260,7 +293,7 @@ export async function submitForApproval(
   const supabase = await createClient();
   const { data: rep } = await supabase
     .from("incident_reports")
-    .select("author_email,approver_email,incident_id")
+    .select("author_email,approver_email,director_name,director_email,incident_id")
     .eq("id", id)
     .maybeSingle();
   if (!rep) return { ok: false, error: "경위서를 찾을 수 없습니다." };
@@ -269,8 +302,10 @@ export async function submitForApproval(
   }
   // 승인자가 없으면 아무도 승인할 수 없어 영구 대기가 된다 — 다시 계산하고,
   // 그래도 없으면 제출 단계에서 막는다. 찾으면 상태 전이와 같은 update 로 저장한다.
+  // 부장 이름만 있고 메일이 없는 결재선(부장 단계 도입 전에 만든 경위서)도 다시 계산한다 —
+  // 그대로 두면 팀장 승인이 '부장 미지정' 으로 처리돼 부장 단계를 건너뛴다.
   let chainPatch = {};
-  if (!rep.approver_email) {
+  if (!rep.approver_email || (rep.director_name && !rep.director_email)) {
     const re = await recomputeChainColumns(supabase, rep);
     if (!re.ok) return { ok: false, error: re.error };
     chainPatch = re.cols;
@@ -279,17 +314,29 @@ export async function submitForApproval(
   const r = await transition(
     id,
     ["draft", "rejected"],
-    { status: "pending_approval", reject_reason: null, ...chainPatch },
+    // 다시 요청하면 팀장부터 다시 — 이전 팀장 승인 시각을 비운다.
+    {
+      status: "pending_approval",
+      reject_reason: null,
+      team_approved_at: null,
+      ...chainPatch,
+    },
     "제출할 수 없는 상태입니다.",
   );
   if (r.ok) {
+    const mailNote = await notifyStep(
+      "request",
+      me.email,
+      person(r.row.approver_email, r.row.approver_name),
+      r.row,
+    );
     await logActivity({
       domain: "incident-reports",
       action: "submit",
       target_type: "incident_reports",
       target_id: id,
       target_name: r.row.title,
-      msg: "승인 요청",
+      msg: `승인 요청${mailNote}`,
     });
     revalidatePath(PATH);
   }
@@ -305,12 +352,27 @@ export async function approveIncidentReport(
   const supabase = await createClient();
   const { data: rep } = await supabase
     .from("incident_reports")
-    .select("status,approver_email,title,incident_id")
+    .select("status,approver_email,director_email,title,incident_id")
     .eq("id", id)
     .maybeSingle();
   if (!rep) return { ok: false, error: "경위서를 찾을 수 없습니다." };
-  if (rep.approver_email !== me.email) {
+  // 지금 단계의 승인자만 — 팀장 대기는 팀장, 부장 대기는 부장(approval-flow).
+  if (!me.email || currentApproverEmail(rep) !== me.email) {
     return { ok: false, error: "승인 권한이 없습니다." };
+  }
+
+  // 팀장 단계면 부장이 따로 있을 때 부장 대기로 넘기고, 동결은 최종 승인 때만 한다.
+  // 부장이 비활성(퇴사·휴직)이면 아무도 승인 못 하는 대기가 되므로 바로 승인한다.
+  let logMsg = "최종 승인";
+  if (rep.status === "pending_approval") {
+    if (!rep.director_email) {
+      logMsg = "팀장 승인 — 부장 미지정으로 바로 승인";
+    } else if (statusAfterTeamApproval(rep) === "pending_director") {
+      if (await isActiveOperator(supabase, rep.director_email)) {
+        return forwardToDirector(id, rep.title, me.email);
+      }
+      logMsg = "팀장 승인 — 부장 비활성으로 바로 승인";
+    }
   }
 
   // 승인 시 동결 — 연결 사고의 공유 필드를 경위서 스냅샷 컬럼으로 복사한다.
@@ -338,20 +400,76 @@ export async function approveIncidentReport(
     }
   }
 
+  const now = new Date().toISOString();
+  // 팀장 단계에서 바로 최종 승인하면 그 시각이 팀장 승인 시각이기도 하다.
+  // 부장 단계 승인은 이미 남은 팀장 승인 시각을 덮지 않는다.
+  const teamStamp =
+    rep.status === "pending_approval" ? { team_approved_at: now } : {};
   const r = await transition(
     id,
-    ["pending_approval"],
-    { status: "approved", approved_at: new Date().toISOString(), ...snapshot },
+    [rep.status],
+    { status: "approved", approved_at: now, ...teamStamp, ...snapshot },
     "승인할 수 없는 상태입니다.",
   );
   if (r.ok) {
+    const mailNote = await notifyStep(
+      "approved",
+      me.email,
+      person(r.row.author_email, r.row.author_name),
+      r.row,
+    );
     await logActivity({
       domain: "incident-reports",
       action: "approve",
       target_type: "incident_reports",
       target_id: id,
       target_name: rep.title,
-      msg: "팀장 승인",
+      msg: `${logMsg}${mailNote}`,
+    });
+    revalidatePath(PATH);
+  }
+  return r;
+}
+
+/** 결재선의 그 사람이 지금 승인할 수 있는(활성) 운영자인지. 행이 없으면 아니다. */
+async function isActiveOperator(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  email: string,
+): Promise<boolean> {
+  const { data } = await supabase
+    .from("operators")
+    .select("status")
+    .eq("email", email)
+    .maybeSingle();
+  return data?.status === "active";
+}
+
+/** 팀장 승인 → 부장 승인 대기. 아직 최종 승인이 아니라 사고 값을 동결하지 않는다. */
+async function forwardToDirector(
+  id: string,
+  title: string,
+  senderEmail: string,
+): Promise<ReportActionResult> {
+  const r = await transition(
+    id,
+    ["pending_approval"],
+    { status: "pending_director", team_approved_at: new Date().toISOString() },
+    "승인할 수 없는 상태입니다.",
+  );
+  if (r.ok) {
+    const mailNote = await notifyStep(
+      "director-request",
+      senderEmail,
+      person(r.row.director_email, r.row.director_name),
+      r.row,
+    );
+    await logActivity({
+      domain: "incident-reports",
+      action: "approve",
+      target_type: "incident_reports",
+      target_id: id,
+      target_name: title,
+      msg: `팀장 승인 — 부장 승인 대기${mailNote}`,
     });
     revalidatePath(PATH);
   }
@@ -368,21 +486,29 @@ export async function rejectIncidentReport(
   const supabase = await createClient();
   const { data: rep } = await supabase
     .from("incident_reports")
-    .select("approver_email,title")
+    .select("status,approver_email,director_email,title")
     .eq("id", id)
     .maybeSingle();
   if (!rep) return { ok: false, error: "경위서를 찾을 수 없습니다." };
-  if (rep.approver_email !== me.email) {
+  // 어느 단계에서 반려하든 작성자에게 돌아간다(rejected) — 다시 요청하면 팀장부터.
+  if (!me.email || currentApproverEmail(rep) !== me.email) {
     return { ok: false, error: "반려 권한이 없습니다." };
   }
 
   const r = await transition(
     id,
-    ["pending_approval"],
+    [rep.status],
     { status: "rejected", reject_reason: reason },
     "반려할 수 없는 상태입니다.",
   );
   if (r.ok) {
+    const mailNote = await notifyStep(
+      "rejected",
+      me.email,
+      person(r.row.author_email, r.row.author_name),
+      r.row,
+      reason,
+    );
     await logActivity({
       domain: "incident-reports",
       action: "reject",
@@ -390,7 +516,7 @@ export async function rejectIncidentReport(
       target_id: id,
       target_name: rep.title,
       level: "WARN",
-      msg: `반려: ${reason}`,
+      msg: `반려: ${reason}${mailNote}`,
     });
     revalidatePath(PATH);
   }
@@ -399,7 +525,7 @@ export async function rejectIncidentReport(
 
 /**
  * 승인 취소 — 승인완료(approved) 경위서를 작성중(draft)으로 되돌린다.
- * 승인자 본인 또는 admin만. 발송완료(sent)는 취소 불가(approved에서만 전이).
+ * 승인자(팀장·부장) 본인 또는 admin만. 발송완료(sent)는 취소 불가(approved에서만 전이).
  */
 export async function revokeApproval(id: string): Promise<ReportActionResult> {
   const me = await getCurrentOperator();
@@ -408,11 +534,13 @@ export async function revokeApproval(id: string): Promise<ReportActionResult> {
   const supabase = await createClient();
   const { data: rep } = await supabase
     .from("incident_reports")
-    .select("approver_email,title,doc_number,draft_date")
+    .select("approver_email,director_email,title,doc_number,draft_date")
     .eq("id", id)
     .maybeSingle();
   if (!rep) return { ok: false, error: "경위서를 찾을 수 없습니다." };
-  if (rep.approver_email !== me.email && me.permission !== "admin") {
+  const isSigner =
+    rep.approver_email === me.email || rep.director_email === me.email;
+  if (!isSigner && me.permission !== "admin") {
     return { ok: false, error: "승인 취소 권한이 없습니다." };
   }
 
@@ -435,6 +563,7 @@ export async function revokeApproval(id: string): Promise<ReportActionResult> {
     {
       status: "draft",
       approved_at: null,
+      team_approved_at: null,
       doc_number: null,
       sharepoint_url: null,
     },

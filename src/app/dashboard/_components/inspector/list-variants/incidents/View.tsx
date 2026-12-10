@@ -201,6 +201,7 @@ function bundleToReportRow(
       jobTitle: r.job_title,
     })),
     incidentReportIsApprover: bundle.isApprover,
+    incidentReportIsSigner: bundle.isSigner,
     incidentReportCanSend: bundle.canSend,
     incidentReportIsAdmin: bundle.isAdmin,
   };

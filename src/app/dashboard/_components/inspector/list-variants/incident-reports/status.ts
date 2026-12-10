@@ -5,6 +5,7 @@ import { BADGE_TONE } from "../badge-tone";
 export const STATUS_TONE: Record<ReportStatus, string> = {
   draft: BADGE_TONE.progress,
   pending_approval: BADGE_TONE.idle,
+  pending_director: BADGE_TONE.idle,
   approved: BADGE_TONE.done,
   rejected: BADGE_TONE.attention,
   sent: BADGE_TONE.done,
