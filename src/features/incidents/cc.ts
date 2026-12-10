@@ -1,11 +1,13 @@
 import type { AssignmentSheet } from "@/features/assignments/schemas";
 import { normalizeUniversityName } from "@/features/assignments/import";
 import { SALES_TEAM } from "@/features/auth/operators";
-import type { IncidentDepartment } from "./schemas";
+import type { IncidentDepartment, IncidentSeverity } from "./schemas";
 import { departmentCc } from "./department-cc";
 
 /**
- * 사고보고 메일 참조(CC) — **4년제 대학이면 이사님 + 그 대학 영업자**(사용자 지시 2026-11-24).
+ * 사고보고 메일 참조(CC) — **4년제 대학이면 그 대학 영업자, 그중 등급이 높음 이상이면 이사님도**
+ * (4년제 기준 2026-11-24, 이사님 등급 기준 2026-12-10 사용자 지시). 등급이 없는 기존 사고는
+ * 기준 미달로 본다.
  *
  * 대분류·영업자는 총괄장 `02. 배정리스트` 의 `대분류`·`영업자` 칸이 정본이다. 영업자 칸에는
  * 이름만 있어서 조직권한의 **영업팀** 명단에서 같은 이름을 찾아 메일로 바꾼다.
@@ -31,6 +33,8 @@ export type IncidentCc = {
 };
 
 const FOUR_YEAR = "4년제";
+/** 이사님을 참조로 넣는 등급 — 높음 이상. */
+const DIRECTOR_SEVERITIES: readonly IncidentSeverity[] = ["심각", "높음"];
 
 /** 배정리스트에서 그 대학의 대분류·영업자. 대학이 없거나 칸을 못 찾으면 null. */
 export function findUniversitySales(
@@ -58,17 +62,19 @@ export function findUniversitySales(
 
 export function pickIncidentCc(input: {
   sales: UniversitySales | null;
+  severity: IncidentSeverity | null;
   operators: CcOperator[];
   reporterEmail: string;
 }): IncidentCc {
-  const { sales, operators, reporterEmail } = input;
+  const { sales, severity, operators, reporterEmail } = input;
   if (!sales || sales.universityType !== FOUR_YEAR) {
     return { cc: [], unmatchedSales: null };
   }
   const active = operators.filter((o) => o.status === "active");
-  const directors = active.filter(
-    (o) => o.role === "이사" && o.team !== SALES_TEAM,
-  );
+  const directors =
+    severity && DIRECTOR_SEVERITIES.includes(severity)
+      ? active.filter((o) => o.role === "이사" && o.team !== SALES_TEAM)
+      : [];
   const salesPeople = sales.salesName
     ? active.filter(
         (o) => o.team === SALES_TEAM && o.name.trim() === sales.salesName,

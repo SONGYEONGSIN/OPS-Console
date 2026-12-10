@@ -190,10 +190,10 @@ describe("sendIncidentMail — Graph 실패", () => {
   });
 });
 
-describe("sendIncidentMail — 4년제 참조(이사님·영업자)", () => {
+describe("sendIncidentMail — 4년제 참조(영업자, 높음 이상이면 이사님)", () => {
   it("참조 대상을 대학·보고자로 찾아 CC 로 보낸다", async () => {
     mockGetCurrentOperator.mockResolvedValue(me);
-    mockGetById.mockResolvedValue(incident);
+    mockGetById.mockResolvedValue({ ...incident, severity: "높음" });
     mockSendGraphMail.mockResolvedValue({ ok: true, messageId: "m" });
     mockLoadIncidentCc.mockResolvedValue({
       cc: [
@@ -207,6 +207,7 @@ describe("sendIncidentMail — 4년제 참조(이사님·영업자)", () => {
 
     expect(mockLoadIncidentCc).toHaveBeenCalledWith(
       "한양대학교",
+      "높음",
       "alcure23@jinhakapply.com",
     );
     expect(mockSendGraphMail.mock.calls[0][0].cc).toEqual([
