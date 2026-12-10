@@ -277,15 +277,10 @@ describe("IncidentView 사고 등급", () => {
   });
 });
 
-describe("IncidentView 담당 — 메일 참조", () => {
-  it("운영2팀 사고는 참조에 허승철을 적는다", () => {
+describe("IncidentView 담당 — 메일 참조는 화면에 적지 않는다", () => {
+  it("운영2팀 사고도 참조 줄이 없다(메일에서만 붙는다)", () => {
     render(<IncidentView row={{ ...baseRow, incidentDepartment: "운영부-운영2팀", incidentReporterName: "송영신" }} />);
-    expect(screen.getByText("참조")).toBeInTheDocument();
-    expect(screen.getByText("허승철")).toBeInTheDocument();
-  });
-
-  it("운영1팀 사고는 참조 줄이 없다", () => {
-    render(<IncidentView row={{ ...baseRow, incidentDepartment: "운영부-운영1팀", incidentReporterName: "허승철" }} />);
     expect(screen.queryByText("참조")).toBeNull();
+    expect(screen.queryByText("허승철")).toBeNull();
   });
 });
