@@ -5,6 +5,7 @@ import {
   SHEET_NAMES,
 } from "@/features/assignments/queries";
 import { findUniversitySales, pickIncidentCc, type CcOperator } from "./cc";
+import type { IncidentSeverity } from "./schemas";
 
 export type LoadedIncidentCc = {
   cc: { email: string; name: string }[];
@@ -18,6 +19,7 @@ export type LoadedIncidentCc = {
  */
 export async function loadIncidentCc(
   universityName: string | null,
+  severity: IncidentSeverity | null,
   reporterEmail: string,
 ): Promise<LoadedIncidentCc> {
   if (!universityName) return { cc: [], note: null };
@@ -37,6 +39,7 @@ export async function loadIncidentCc(
 
   const picked = pickIncidentCc({
     sales: findUniversitySales(sheet, universityName),
+    severity,
     operators: (data ?? []) as CcOperator[],
     reporterEmail,
   });

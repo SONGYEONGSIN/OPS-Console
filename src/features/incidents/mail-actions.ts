@@ -65,10 +65,11 @@ export async function sendIncidentMail(
     status: incident.status,
   };
 
-  // 4년제 대학이면 이사님·그 대학 영업자를 참조로(cc.ts).
+  // 4년제 대학이면 그 대학 영업자, 등급이 높음 이상이면 이사님도 참조로(cc.ts).
   // 운영2팀 사고는 허승철 부장도 참조로(withDepartmentCc).
   const loaded = await loadIncidentCc(
     incident.university_name,
+    incident.severity ?? null,
     incident.reporter_email,
   );
   const ccNote = loaded.note;
