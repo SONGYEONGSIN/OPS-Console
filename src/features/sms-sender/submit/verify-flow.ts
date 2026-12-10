@@ -1,11 +1,11 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  copyItem,
   downloadItem,
   getItemMeta,
   moveItem,
   replaceContent,
+  uploadBytesToPath,
 } from "@/lib/microsoft/drive-items";
 import { kstFormat } from "@/lib/kst-format";
 import { DOCS_FOLDER, SMS_ROOT_PATH } from "../types";
@@ -71,14 +71,28 @@ async function rewrite(
   order: number[],
   today: string,
 ): Promise<{ ok: true; eTag: string } | { ok: false; error: string }> {
-  const backupName = `${today.replaceAll("-", "")}_${fileName}`;
-  const copied = await copyItem(driveId, id, ORIGINALS_PATH, backupName);
-  if (!copied.ok)
-    return { ok: false, error: `원본을 보관하지 못했습니다: ${copied.error}` };
-
+  // 받은 바이트를 그대로 보관한다 — copyItem 은 비동기라 곧이어 덮어쓰면 재정렬본을 뜰 수 있다.
   const downloaded = await downloadItem(driveId, id);
   if (!downloaded.ok)
     return { ok: false, error: `파일을 받지 못했습니다: ${downloaded.error}` };
+  if (downloaded.eTag !== eTag)
+    return {
+      ok: false,
+      error: "판독 중 파일이 바뀌었습니다 — 다시 검증하세요",
+    };
+
+  const backupName = `${today.replaceAll("-", "")}_${fileName}`;
+  const archived = await uploadBytesToPath(
+    driveId,
+    ORIGINALS_PATH,
+    backupName,
+    downloaded.bytes,
+  );
+  if (!archived.ok)
+    return {
+      ok: false,
+      error: `원본을 보관하지 못했습니다: ${archived.error}`,
+    };
 
   let reordered: Uint8Array;
   try {

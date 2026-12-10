@@ -51,7 +51,7 @@ vi.mock("@/lib/microsoft/drive-items", () => {
       return Promise.resolve(result());
     };
   return {
-    copyItem: rec("copy", () => state.copy),
+    uploadBytesToPath: rec("archive", () => state.copy),
     downloadItem: rec("download", () => state.download),
     replaceContent: rec("replace", () => state.replace),
     moveItem: rec("move", () => state.move),
@@ -233,17 +233,18 @@ describe("processVerifyReport", () => {
       { id: "item1", eTag: '"e1"', raw: swappedRaw },
       NOW,
     );
+    // 원본은 받은 바이트 그대로 올린다 — 비동기 복사는 덮어쓴 뒤 내용을 뜰 수 있다
     expect(state.calls.slice(0, 4)).toEqual([
-      "copy",
       "download",
+      "archive",
       "reorder",
       "replace",
     ]);
-    expect(state.args.copy).toEqual([
+    expect(state.args.archive).toEqual([
       "drive1",
-      "item1",
       "내부관리자/01. SMS 발신번호 사전등록/99. 이전 자료/제출서류 원본",
       "20261210_가나대학교.pdf",
+      Buffer.from("pdf"),
     ]);
     expect(state.args.reorder[1]).toEqual([2, 1, 3, 4, 5, 6, 7, 8]);
     expect(state.args.replace[0]).toBe("drive1");
@@ -263,6 +264,20 @@ describe("processVerifyReport", () => {
       error: "판독 중 파일이 바뀌었습니다 — 다시 검증하세요",
     });
     expect(state.calls).not.toContain("move");
+  });
+
+  it("받은 파일의 eTag 가 판독한 것과 다르면 보관·덮어쓰기 없이 failed", async () => {
+    state.download = { ok: true, bytes: Buffer.from("pdf"), eTag: '"e9"' };
+    await processVerifyReport(
+      { id: "item1", eTag: '"e1"', raw: swappedRaw },
+      NOW,
+    );
+    expect(state.calls).not.toContain("archive");
+    expect(state.calls).not.toContain("replace");
+    expect(last()).toMatchObject({
+      status: "failed",
+      error: "판독 중 파일이 바뀌었습니다 — 다시 검증하세요",
+    });
   });
 
   it("원본 보관 실패면 덮어쓰지 않는다", async () => {

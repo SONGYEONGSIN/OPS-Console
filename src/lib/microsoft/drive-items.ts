@@ -1,6 +1,6 @@
 import "server-only";
 import { getGraphToken } from "./auth";
-import { ensureFolder } from "./drive-upload";
+import { ensureFolder, uploadLargeFileToFolder } from "./drive-upload";
 
 /**
  * 드라이브 항목 하나를 다루는 Graph 헬퍼 — 메타·내려받기·이동·복사·덮어쓰기.
@@ -54,7 +54,11 @@ function encodePath(path: string): string {
 }
 
 function toParentPath(raw: string | undefined): string {
-  const stripped = (raw ?? "").replace(/^\/drive\/root:?\/?/, "");
+  // `/drive/root:/…` 또는 `/drives/{id}/root:/…` — drives 단위로 부르면 뒤의 것이 온다.
+  const stripped = (raw ?? "").replace(
+    /^\/(?:drive|drives\/[^/]+)\/root:?\/?/,
+    "",
+  );
   try {
     return decodeURIComponent(stripped);
   } catch {
@@ -63,10 +67,37 @@ function toParentPath(raw: string | undefined): string {
 }
 
 /** 루트부터 경로의 폴더를 하나씩 보장한다 — 없으면 만든다. */
-async function ensurePath(driveId: string, folderPath: string): Promise<void> {
+async function ensurePath(
+  driveId: string,
+  folderPath: string,
+): Promise<string> {
   let parent = "root";
   for (const seg of folderPath.split("/").filter(Boolean)) {
     parent = await ensureFolder(driveId, parent, seg);
+  }
+  return parent;
+}
+
+/**
+ * 바이트를 경로의 폴더에 새 파일로 올린다(업로드 세션 — 크기 무관). 같은 이름이 있으면
+ * Graph 가 번호를 붙인다(덮어쓰지 않음). 원본 보관용 — `copyItem` 은 비동기라 곧이어
+ * 원본을 덮어쓰면 덮어쓴 뒤의 내용을 복사할 수 있다.
+ */
+export async function uploadBytesToPath(
+  driveId: string,
+  folderPath: string,
+  name: string,
+  bytes: Buffer,
+): Promise<{ ok: true } | Fail> {
+  try {
+    const folderId = await ensurePath(driveId, folderPath);
+    await uploadLargeFileToFolder(driveId, folderId, name, bytes);
+    return { ok: true };
+  } catch (e) {
+    return {
+      ok: false,
+      error: `[drive-items] uploadBytesToPath: ${errorText(e)}`,
+    };
   }
 }
 

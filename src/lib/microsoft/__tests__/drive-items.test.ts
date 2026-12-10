@@ -10,6 +10,7 @@ import {
   copyItem,
   replaceContent,
   findChildByName,
+  uploadBytesToPath,
 } from "../drive-items";
 
 type Call = { url: string; init: RequestInit };
@@ -89,6 +90,28 @@ describe("getItemMeta", () => {
         parentPath: "내부관리자/03. 학교별 제출 서류",
       },
     });
+  });
+
+  it("드라이브 id 가 붙은 경로(/drives/{id}/root:)도 루트 기준으로 돌려준다", async () => {
+    mockFetch((url) =>
+      url.includes("/drives/D/items/I2")
+        ? new Response(
+            JSON.stringify({
+              id: "I2",
+              name: "b.pdf",
+              eTag: "E",
+              size: 1,
+              webUrl: "w",
+              parentReference: {
+                path: "/drives/b!abc-1_2/root:/%EB%82%B4%EB%B6%80%EA%B4%80%EB%A6%AC%EC%9E%90/03",
+              },
+            }),
+            { status: 200 },
+          )
+        : undefined,
+    );
+    const res = await getItemMeta("D", "I2");
+    expect(res.ok && res.item.parentPath).toBe("내부관리자/03");
   });
 
   it("실패 응답이면 ok:false 이고 던지지 않는다", async () => {
@@ -355,5 +378,50 @@ describe("findChildByName", () => {
   it("그 밖의 실패는 ok:false", async () => {
     mockFetch(() => new Response("err", { status: 500 }));
     expect((await findChildByName("D", "완료", "a.pdf")).ok).toBe(false);
+  });
+});
+
+describe("uploadBytesToPath", () => {
+  it("경로의 폴더를 보장하고 그 폴더에 업로드 세션으로 바이트를 올린다(덮어쓰지 않음)", async () => {
+    const calls = mockFetch((url, init) => {
+      if (url.includes("createUploadSession"))
+        return new Response(
+          JSON.stringify({ uploadUrl: "https://up/session" }),
+          { status: 200 },
+        );
+      if (url === "https://up/session" && init.method === "PUT")
+        return new Response(JSON.stringify({ id: "NEW", webUrl: "w" }), {
+          status: 201,
+        });
+      return undefined;
+    });
+    const res = await uploadBytesToPath(
+      "D",
+      "99. 이전 자료/제출서류 원본",
+      "20261210_a.pdf",
+      Buffer.from("orig"),
+    );
+    expect(res).toEqual({ ok: true });
+    const session = calls.find((c) => c.url.includes("createUploadSession"))!;
+    expect(session.url).toContain(
+      `/drives/D/items/F-제출서류 원본:/${encodeURIComponent("20261210_a.pdf")}:/createUploadSession`,
+    );
+    const put = calls.find((c) => c.url === "https://up/session")!;
+    expect(Buffer.from(put.init.body as Uint8Array).toString()).toBe("orig");
+  });
+
+  it("실패하면 ok:false 이고 던지지 않는다", async () => {
+    mockFetch((url) =>
+      url.includes("createUploadSession")
+        ? new Response("no", { status: 403 })
+        : undefined,
+    );
+    const res = await uploadBytesToPath(
+      "D",
+      "99. 이전 자료/제출서류 원본",
+      "a.pdf",
+      Buffer.from("x"),
+    );
+    expect(res.ok).toBe(false);
   });
 });
