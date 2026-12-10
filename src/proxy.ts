@@ -16,6 +16,7 @@ import { updateSession } from "@/lib/supabase/middleware";
  *  /api/assistant/claude/claim — 회사 PC 상주 폴러가 어시스턴트 질문을 claim/답 보고.
  *  /api/postal/extract — 회사 PC 폴러가 영수증 판독 요청을 claim/결과 보고.
  *  /api/sms-status-refresh/request — 회사 PC 폴러가 SMS 현황 최신화 요청을 claim/결과 보고.
+ *  /api/sms-doc-verify — 회사 PC 폴러가 학교 제출서류 판독 요청을 claim/결과 보고.
  *  /api/pollers/heartbeat — 회사 PC 폴러들이 1분마다 '살아있음'을 남긴다.
  *  /api/assistant/tools — 폴러가 Claude에게 붙여준 도구가 호출(일정 조회 등).
  *  /api/assistant/bot — 사내 Teams 봇 서버가 질문을 같은 큐에 적재/조회.
@@ -65,6 +66,8 @@ const PUBLIC_PATHS = [
   "/api/sms-codes/consume",
   // SMS 현황 최신화 큐 — 정확한 경로로 둔다(접두사 매칭이라 상위로 묶으면 새 라우트가 공개된다).
   "/api/sms-status-refresh/request",
+  // 학교 제출서류 판독 큐 — 정확한 경로로 둔다(접두사 매칭이라 상위로 묶으면 새 라우트가 공개된다).
+  "/api/sms-doc-verify",
   /** 분석보고서 외부 공유 — share_token 으로 접근. 토큰 검증은 라우트 내부에서. */
   "/r",
 ];
@@ -99,6 +102,6 @@ export async function proxy(request: NextRequest) {
  *  CRON_SECRET 으로 한다. PUBLIC_PATHS 에서는 빼지 않는다(matcher 가 바뀌어도 안전). */
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/assistant/claude/claim$|api/postal/extract$|api/pollers/heartbeat$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/assistant/claude/claim$|api/postal/extract$|api/sms-doc-verify$|api/pollers/heartbeat$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

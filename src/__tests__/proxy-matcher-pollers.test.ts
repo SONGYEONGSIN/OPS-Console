@@ -17,6 +17,7 @@ describe("proxy matcher — 폴러 창구 제외", () => {
     "/api/assistant/claude/claim",
     "/api/postal/extract",
     "/api/pollers/heartbeat",
+    "/api/sms-doc-verify",
   ])("%s 는 미들웨어를 안 탄다", (path) => {
     expect(runsProxy(path)).toBe(false);
   });
@@ -28,6 +29,7 @@ describe("proxy matcher — 폴러 창구 제외", () => {
     "/api/assistant/claude",
     "/api/assistant/claude/claimed",
     "/api/postal/extract-other",
+    "/api/sms-doc-verify-other",
     "/api/pollers",
   ])("%s 는 미들웨어를 탄다", (path) => {
     expect(runsProxy(path)).toBe(true);
