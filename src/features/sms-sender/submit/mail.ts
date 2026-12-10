@@ -43,7 +43,10 @@ export function mergeRecipients(
     const addr = raw.trim().toLowerCase();
     if (!addr) continue;
     if (!email.safeParse(addr).success) {
-      return { ok: false, error: `메일 주소가 올바르지 않습니다: ${raw.trim()}` };
+      return {
+        ok: false,
+        error: `메일 주소가 올바르지 않습니다: ${raw.trim()}`,
+      };
     }
     if (seen.has(addr)) continue;
     seen.add(addr);

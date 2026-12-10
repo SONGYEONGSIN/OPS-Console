@@ -189,13 +189,17 @@ export async function moveItem(
   driveId: string,
   itemId: string,
   destFolderPath: string,
-  opts?: { newName?: string },
+  opts?: { newName?: string; conflict?: "rename" },
 ): Promise<{ ok: true } | Fail> {
   try {
-    await ensurePath(driveId, destFolderPath);
+    // 대상은 폴더 id 로 준다 — parentReference.path 는 읽기 전용 값이라 쓰기에 보장이 없다.
+    const folderId = await ensurePath(driveId, destFolderPath);
     const body: Record<string, unknown> = {
-      parentReference: { path: `/drive/root:/${destFolderPath}` },
+      parentReference: { id: folderId },
       ...(opts?.newName ? { name: opts.newName } : {}),
+      ...(opts?.conflict
+        ? { "@microsoft.graph.conflictBehavior": opts.conflict }
+        : {}),
     };
     const res = await fetch(`${GRAPH}/drives/${driveId}/items/${itemId}`, {
       method: "PATCH",
@@ -220,12 +224,12 @@ export async function copyItem(
   newName: string,
 ): Promise<{ ok: true } | Fail> {
   try {
-    await ensurePath(driveId, destFolderPath);
+    const folderId = await ensurePath(driveId, destFolderPath);
     const res = await fetch(`${GRAPH}/drives/${driveId}/items/${itemId}/copy`, {
       method: "POST",
       headers: { ...(await authHeader()), "content-type": "application/json" },
       body: JSON.stringify({
-        parentReference: { driveId, path: `/drive/root:/${destFolderPath}` },
+        parentReference: { driveId, id: folderId },
         name: newName,
       }),
     });

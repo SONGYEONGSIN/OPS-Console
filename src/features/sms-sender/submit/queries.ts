@@ -17,7 +17,27 @@ export type SubmitListRow = {
   verifiedAt: string | null;
   sentAt: string | null;
   error: string | null;
+  /** 회사 PC 가 아직 안 가져갔거나 판독에서 멈춘 것 같다 — 폴러가 꺼져 있을 때 드러낸다 */
+  stalled: boolean;
 };
+
+const QUEUE_STALE_MS = 2 * 60 * 1000;
+const CLAIM_STALE_MS = 10 * 60 * 1000;
+
+function isStalled(
+  r: {
+    status: SubmissionStatus;
+    updated_at: string;
+    claimed_at: string | null;
+  },
+  now: number,
+): boolean {
+  if (r.status === "queued")
+    return now - Date.parse(r.updated_at) > QUEUE_STALE_MS;
+  if (r.status === "verifying" && r.claimed_at)
+    return now - Date.parse(r.claimed_at) > CLAIM_STALE_MS;
+  return false;
+}
 
 /** 파일명 `(학교) SMS 발신용 …pdf` → 현황표 학교명. 규칙 밖 이름은 확장자를 뗀 이름. */
 export function schoolOfFile(fileName: string): string {
@@ -43,6 +63,7 @@ export async function listSubmitRows(): Promise<
   const db = await loadSubmissionRows();
   if (!db.ok) return db;
   const byId = new Map(db.rows.map((r) => [r.drive_item_id, r]));
+  const now = Date.now();
 
   const rows = files
     .filter((f) => isPdf(f.name) && !isSubmitted(f.folder))
@@ -59,6 +80,7 @@ export async function listSubmitRows(): Promise<
         verifiedAt: r?.verified_at ?? null,
         sentAt: r?.sent_at ?? null,
         error: r?.error ?? null,
+        stalled: r ? isStalled(r, now) : false,
       };
     });
   return { ok: true, rows };

@@ -24,4 +24,12 @@ describe("reorderPdf", () => {
     await expect(reorderPdf(bytes, [0, 1])).rejects.toThrow();
     await expect(reorderPdf(bytes, [1, 5])).rejects.toThrow();
   });
+
+  it("기대 쪽 수와 실제 PDF 쪽 수가 다르면 throw — 판독이 빠뜨린 쪽을 조용히 지우지 않게", async () => {
+    await expect(reorderPdf(await fourPagePdf(), [2, 1, 3], 3)).rejects.toThrow(
+      /쪽 수/,
+    );
+    const out = await reorderPdf(await fourPagePdf(), [2, 1, 3, 4], 4);
+    expect(await widthsOf(out)).toEqual([200, 100, 300, 400]);
+  });
 });

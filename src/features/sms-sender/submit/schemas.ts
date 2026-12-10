@@ -8,6 +8,7 @@ export const SUBMISSION_STATUS = [
   "verifying",
   "passed",
   "failed",
+  "sending",
   "sent",
 ] as const;
 export type SubmissionStatus = (typeof SUBMISSION_STATUS)[number];

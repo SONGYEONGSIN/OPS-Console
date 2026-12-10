@@ -188,7 +188,7 @@ describe("getDownloadUrl / downloadItem", () => {
 });
 
 describe("moveItem", () => {
-  it("PATCH /drives/{d}/items/{id} 에 parentReference.path 를 보낸다", async () => {
+  it("PATCH /drives/{d}/items/{id} 에 보장한 폴더 id 를 parentReference.id 로 보낸다", async () => {
     const calls = mockFetch((url, init) =>
       init.method === "PATCH" ? new Response("{}", { status: 200 }) : undefined,
     );
@@ -197,7 +197,7 @@ describe("moveItem", () => {
     const patch = calls.find((c) => c.init.method === "PATCH")!;
     expect(patch.url).toMatch(/\/drives\/D\/items\/I1$/);
     expect(JSON.parse(String(patch.init.body))).toEqual({
-      parentReference: { path: "/drive/root:/완료/제출완료/접수" },
+      parentReference: { id: "F-접수" },
     });
   });
 
@@ -210,9 +210,18 @@ describe("moveItem", () => {
     });
     const patch = calls.find((c) => c.init.method === "PATCH")!;
     expect(JSON.parse(String(patch.init.body))).toEqual({
-      parentReference: { path: "/drive/root:/99. 이전 자료/제출서류 원본" },
+      parentReference: { id: "F-제출서류 원본" },
       name: "20261210_a.pdf",
     });
+  });
+
+  it("conflict: rename 이면 충돌 시 이름을 바꾸라고 보낸다(덮어쓰기·409 대신)", async () => {
+    const calls = mockFetch((url, init) =>
+      init.method === "PATCH" ? new Response("{}", { status: 200 }) : undefined,
+    );
+    await moveItem("D", "I1", "99. 이전 자료/제출서류 원본", { conflict: "rename" });
+    const patch = calls.find((c) => c.init.method === "PATCH")!;
+    expect(JSON.parse(String(patch.init.body))["@microsoft.graph.conflictBehavior"]).toBe("rename");
   });
 
   it("대상 폴더를 먼저 보장한다 — 없는 폴더는 만든다", async () => {
@@ -260,9 +269,7 @@ describe("copyItem", () => {
     expect(copy.init.method).toBe("POST");
     const body = JSON.parse(String(copy.init.body));
     expect(body.name).toBe("20261210_a.pdf");
-    expect(body.parentReference.path).toBe(
-      "/drive/root:/99. 이전 자료/제출서류 원본",
-    );
+    expect(body.parentReference).toEqual({ driveId: "D", id: "F-제출서류 원본" });
   });
 
   it("202 가 아니면 ok:false", async () => {

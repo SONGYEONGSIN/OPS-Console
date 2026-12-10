@@ -15,8 +15,18 @@ export function submittedFolderFor(
 
 const YMD = kstFormat({ year: "numeric", month: "2-digit", day: "2-digit" });
 
+/** 오늘(KST) YYYY-MM-DD — 발급기한 판정용 */
+export function kstToday(now: Date = new Date()): string {
+  const parts = Object.fromEntries(
+    YMD.formatToParts(now).map((p) => [p.type, p.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
 /** `99. 이전 자료/제출서류 원본` 에 둘 이름 — `{YYYYMMDD}_{원래 이름}`, 날짜는 KST */
 export function archiveName(fileName: string, now: Date = new Date()): string {
-  const parts = Object.fromEntries(YMD.formatToParts(now).map((p) => [p.type, p.value]));
+  const parts = Object.fromEntries(
+    YMD.formatToParts(now).map((p) => [p.type, p.value]),
+  );
   return `${parts.year}${parts.month}${parts.day}_${fileName}`;
 }

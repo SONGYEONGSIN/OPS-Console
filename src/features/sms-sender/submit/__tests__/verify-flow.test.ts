@@ -68,9 +68,9 @@ vi.mock("@/lib/microsoft/drive-items", () => {
 });
 
 vi.mock("../reorder", () => ({
-  reorderPdf: (bytes: Uint8Array, order: number[]) => {
+  reorderPdf: (bytes: Uint8Array, order: number[], expected?: number) => {
     state.calls.push("reorder");
-    state.args.reorder = [bytes, order];
+    state.args.reorder = [bytes, order, expected];
     return Promise.resolve(new Uint8Array([9, 9]));
   },
 }));
@@ -210,6 +210,16 @@ describe("processVerifyReport", () => {
     expect(p.verify_result).toMatchObject({ readAt: NOW.toISOString() });
   });
 
+  it("이동 전에 파일이 바뀌었으면(eTag) 옮기지 않고 failed — 판독 안 한 내용이 통과로 굳지 않게", async () => {
+    state.meta = [{ parentPath: DOCS, eTag: '"e2"' }];
+    await processVerifyReport({ id: "item1", eTag: '"e1"', raw: okRaw }, NOW);
+    expect(state.calls).not.toContain("move");
+    expect(last()).toMatchObject({
+      status: "failed",
+      error: "판독 중 파일이 바뀌었습니다 — 다시 검증하세요",
+    });
+  });
+
   it("이미 검토완료 폴더면 옮기지 않고 보고된 eTag 를 저장", async () => {
     state.meta = [{ parentPath: DONE, eTag: '"e1"' }];
     await processVerifyReport({ id: "item1", eTag: '"e1"', raw: okRaw }, NOW);
@@ -247,6 +257,8 @@ describe("processVerifyReport", () => {
       Buffer.from("pdf"),
     ]);
     expect(state.args.reorder[1]).toEqual([2, 1, 3, 4, 5, 6, 7, 8]);
+    // 판독한 쪽 수와 실제 PDF 쪽 수가 다르면 재정렬이 쪽을 지우므로 대조한다
+    expect(state.args.reorder[2]).toBe(8);
     expect(state.args.replace[0]).toBe("drive1");
     expect(state.args.replace[1]).toBe("item1");
     expect(state.args.replace[3]).toBe('"e1"');

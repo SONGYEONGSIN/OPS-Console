@@ -24,11 +24,24 @@ const without = (pages: PageRead[], kind: string) =>
 describe("submit-rules", () => {
   it("필수 6종 · 조건부 2종 · 쪽 순서 8종", () => {
     expect(SUBMIT_DOC_ORDER).toEqual([
-      "위임장", "신청서", "법인인감증명서", "사업자등록증",
-      "이용증명원", "신분증", "재직증명서", "위탁계약서",
+      "위임장",
+      "신청서",
+      "법인인감증명서",
+      "사업자등록증",
+      "이용증명원",
+      "신분증",
+      "재직증명서",
+      "위탁계약서",
     ]);
     expect([...REQUIRED].sort()).toEqual(
-      ["위임장", "신청서", "사업자등록증", "이용증명원", "재직증명서", "위탁계약서"].sort(),
+      [
+        "위임장",
+        "신청서",
+        "사업자등록증",
+        "이용증명원",
+        "재직증명서",
+        "위탁계약서",
+      ].sort(),
     );
     expect(CONDITIONAL).toEqual(["법인인감증명서", "신분증"]);
   });
@@ -37,7 +50,10 @@ describe("submit-rules", () => {
 describe("judgeSubmission", () => {
   it("정상 8종 순서대로, 기한 안 → 통과, 재정렬 없음", () => {
     expect(judgeSubmission(normal(), TODAY)).toEqual({
-      verdict: "passed", failures: [], warnings: [], reorder: null,
+      verdict: "passed",
+      failures: [],
+      warnings: [],
+      reorder: null,
     });
   });
 
@@ -59,7 +75,9 @@ describe("judgeSubmission", () => {
     );
     const j = judgeSubmission(pages, TODAY);
     expect(j.verdict).toBe("failed");
-    expect(j.failures).toContain("이용증명원 발급기한 초과(2026-11-09 발급, 1개월)");
+    expect(j.failures).toContain(
+      "이용증명원 발급기한 초과(2026-11-09 발급, 1개월)",
+    );
   });
 
   it("이용증명원 딱 1개월 되는 날까지 유효", () => {
@@ -79,7 +97,9 @@ describe("judgeSubmission", () => {
     expect(judgeSubmission(pages, "2026-02-28").verdict).toBe("passed");
     const j = judgeSubmission(pages, "2026-03-01");
     expect(j.verdict).toBe("failed");
-    expect(j.failures).toContain("이용증명원 발급기한 초과(2026-01-31 발급, 1개월)");
+    expect(j.failures).toContain(
+      "이용증명원 발급기한 초과(2026-01-31 발급, 1개월)",
+    );
   });
 
   it("재직증명서 발급일을 못 읽으면 실패", () => {
@@ -97,7 +117,9 @@ describe("judgeSubmission", () => {
     );
     const j = judgeSubmission(pages, TODAY);
     expect(j.verdict).toBe("failed");
-    expect(j.failures).toContain("위탁계약서: 학교·진학 날인이 함께 있는 쪽이 없습니다");
+    expect(j.failures).toContain(
+      "위탁계약서: 학교·진학 날인이 함께 있는 쪽이 없습니다",
+    );
   });
 
   it("위탁계약서 3쪽 중 날인 쪽 1장만 맨 끝에 남긴다", () => {
@@ -147,15 +169,62 @@ describe("judgeSubmission", () => {
       { page: 1, kind: "신청서", issueDate: null },
       { page: 2, kind: "위임장", issueDate: null },
       { page: 3, kind: "신청서", issueDate: null },
-      ...normal().slice(2).map((p, i) => ({ ...p, page: i + 4 })),
+      ...normal()
+        .slice(2)
+        .map((p, i) => ({ ...p, page: i + 4 })),
     ];
     const j = judgeSubmission(pages, TODAY);
     expect(j.reorder).toEqual([2, 1, 3, 4, 5, 6, 7, 8, 9]);
   });
 
   it("실패하면 재정렬하지 않는다", () => {
-    const j = judgeSubmission(without(without(normal(), "이용증명원"), "위임장").reverse(), TODAY);
+    const j = judgeSubmission(
+      without(without(normal(), "이용증명원"), "위임장").reverse(),
+      TODAY,
+    );
     expect(j.verdict).toBe("failed");
     expect(j.reorder).toBeNull();
+  });
+
+  it("판독이 쪽을 빠뜨리면 실패", () => {
+    const pages = normal().filter((p) => p.page !== 4);
+    const j = judgeSubmission(pages, TODAY);
+    expect(j.verdict).toBe("failed");
+    expect(j.failures).toContain(
+      "판독이 모든 쪽을 다루지 않았습니다(1~8쪽이 빠짐없이 한 번씩 있어야 합니다)",
+    );
+    expect(j.reorder).toBeNull();
+  });
+
+  it("같은 쪽이 두 번 나오면 실패", () => {
+    const pages = [
+      ...normal(),
+      {
+        page: 8,
+        kind: "위탁계약서" as const,
+        issueDate: null,
+        bothSeals: true,
+      },
+    ];
+    expect(judgeSubmission(pages, TODAY).verdict).toBe("failed");
+  });
+
+  it("줄이 쪽 순서와 다르게 와도 실제 쪽 순서로 판단한다", () => {
+    const pages = normal().reverse();
+    expect(judgeSubmission(pages, TODAY)).toMatchObject({
+      verdict: "passed",
+      reorder: null,
+    });
+  });
+
+  it("발급일이 오늘보다 뒤면(잘못 읽음) 실패", () => {
+    const pages = normal().map((p) =>
+      p.kind === "재직증명서" ? { ...p, issueDate: "2027-01-05" } : p,
+    );
+    const j = judgeSubmission(pages, TODAY);
+    expect(j.verdict).toBe("failed");
+    expect(j.failures).toContain(
+      "재직증명서 발급일이 오늘보다 뒤입니다(2027-01-05) — 판독을 확인하세요",
+    );
   });
 });

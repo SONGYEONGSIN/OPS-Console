@@ -69,6 +69,7 @@ async function rewrite(
   fileName: string,
   eTag: string,
   order: number[],
+  pageCount: number,
   today: string,
 ): Promise<{ ok: true; eTag: string } | { ok: false; error: string }> {
   // 받은 바이트를 그대로 보관한다 — copyItem 은 비동기라 곧이어 덮어쓰면 재정렬본을 뜰 수 있다.
@@ -96,7 +97,11 @@ async function rewrite(
 
   let reordered: Uint8Array;
   try {
-    reordered = await reorderPdf(new Uint8Array(downloaded.bytes), order);
+    reordered = await reorderPdf(
+      new Uint8Array(downloaded.bytes),
+      order,
+      pageCount,
+    );
   } catch (e) {
     return {
       ok: false,
@@ -123,16 +128,19 @@ async function rewrite(
 
 /**
  * 통과한 파일을 `완료/검토완료` 로 옮긴다. 옮기면 eTag 가 바뀌므로 다시 읽은 값을 돌려준다
- * (발송 때 eTag 대조가 이 값을 본다). 실패해도 통과는 유지하고 오류 문구만 준다.
+ * (발송 때 eTag 대조가 이 값을 본다). 이동 실패는 통과를 유지하고 오류 문구만 준다.
+ * 판독한 뒤 파일이 바뀌었으면 `changed` — 옮긴 뒤 eTag 를 저장하면 판독 안 한 내용이
+ * 통과로 굳는다.
  */
 async function moveToReviewed(
   driveId: string,
   id: string,
   eTag: string,
-): Promise<{ eTag: string; error: string | null }> {
+): Promise<{ eTag: string; error: string | null; changed?: true }> {
   const meta = await getItemMeta(driveId, id);
   if (!meta.ok)
     return { eTag, error: `검토완료 폴더로 옮기지 못했습니다: ${meta.error}` };
+  if (meta.item.eTag !== eTag) return { eTag, error: null, changed: true };
   if (meta.item.parentPath.endsWith(REVIEWED_SUFFIX))
     return { eTag, error: null };
 
@@ -209,6 +217,7 @@ export async function processVerifyReport(
       fileName,
       eTag,
       judgement.reorder,
+      pages.length,
       today,
     );
     if (!rewritten.ok) {
@@ -219,6 +228,12 @@ export async function processVerifyReport(
   }
 
   const moved = await moveToReviewed(driveId, id, eTag);
+  if (moved.changed) {
+    await fail(id, "판독 중 파일이 바뀌었습니다 — 다시 검증하세요", now, {
+      verify_result: verifyResult,
+    });
+    return { ok: true };
+  }
   await save(
     id,
     {

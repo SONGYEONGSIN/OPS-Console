@@ -42,28 +42,50 @@ function addMonths(iso: string, months: number): string {
   return `${ty}-${String(tm + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-export function judgeSubmission(pages: PageRead[], todayKst: string): Judgement {
+export function judgeSubmission(
+  input: PageRead[],
+  todayKst: string,
+): Judgement {
   const failures: string[] = [];
   const warnings: string[] = [];
+  // 줄은 판독 순서대로 오므로 실제 쪽 순서로 놓고 본다. 1~N 이 빠짐없이 한 번씩이어야
+  // 재정렬이 쪽을 지우거나 복제하지 않는다.
+  const pages = [...input].sort((a, b) => a.page - b.page);
+  if (pages.some((p, i) => p.page !== i + 1)) {
+    failures.push(
+      `판독이 모든 쪽을 다루지 않았습니다(1~${Math.max(...pages.map((p) => p.page), 0)}쪽이 빠짐없이 한 번씩 있어야 합니다)`,
+    );
+  }
   const present = new Set(pages.map((p) => p.kind));
 
   for (const doc of REQUIRED) {
     if (!present.has(doc)) failures.push(`필수 서류 없음: ${doc}`);
   }
   for (const doc of CONDITIONAL) {
-    if (!present.has(doc)) warnings.push(`${doc} 없음(대체·생략 가능 — 확인 필요)`);
+    if (!present.has(doc))
+      warnings.push(`${doc} 없음(대체·생략 가능 — 확인 필요)`);
   }
 
-  for (const [doc, months] of Object.entries(VALIDITY_MONTHS) as [SubmitDoc, number][]) {
+  for (const [doc, months] of Object.entries(VALIDITY_MONTHS) as [
+    SubmitDoc,
+    number,
+  ][]) {
     const of = pages.filter((p) => p.kind === doc);
     if (of.length === 0) continue;
-    const dates = of.map((p) => p.issueDate).filter((d): d is string => !!d).sort();
+    const dates = of
+      .map((p) => p.issueDate)
+      .filter((d): d is string => !!d)
+      .sort();
     if (dates.length === 0) {
       failures.push(`${doc} 발급일을 읽지 못했습니다`);
       continue;
     }
     const issued = dates[dates.length - 1];
-    if (todayKst > addMonths(issued, months)) {
+    if (issued > todayKst) {
+      failures.push(
+        `${doc} 발급일이 오늘보다 뒤입니다(${issued}) — 판독을 확인하세요`,
+      );
+    } else if (todayKst > addMonths(issued, months)) {
       failures.push(`${doc} 발급기한 초과(${issued} 발급, ${months}개월)`);
     }
   }
@@ -79,7 +101,9 @@ export function judgeSubmission(pages: PageRead[], todayKst: string): Judgement 
 
   const unknown = pages.filter((p) => p.kind === "기타");
   if (unknown.length > 0) {
-    warnings.push(`알 수 없는 쪽: ${unknown.map((p) => `${p.page}쪽`).join(", ")}`);
+    warnings.push(
+      `알 수 없는 쪽: ${unknown.map((p) => `${p.page}쪽`).join(", ")}`,
+    );
   }
 
   if (failures.length > 0) {
@@ -93,7 +117,13 @@ export function judgeSubmission(pages: PageRead[], todayKst: string): Judgement 
     .map(({ p }) => p.page);
   const original = pages.map((p) => p.page);
   const same =
-    order.length === original.length && order.every((n, i) => n === original[i]);
+    order.length === original.length &&
+    order.every((n, i) => n === original[i]);
 
-  return { verdict: "passed", failures, warnings, reorder: same ? null : order };
+  return {
+    verdict: "passed",
+    failures,
+    warnings,
+    reorder: same ? null : order,
+  };
 }

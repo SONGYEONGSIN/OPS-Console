@@ -9,6 +9,7 @@ export const SUBMIT_STATUS_LABEL: Record<SubmissionStatus, string> = {
   verifying: "검증 중…",
   passed: "통과",
   failed: "실패",
+  sending: "발송 중…",
   sent: "발송완료",
 };
 
@@ -18,6 +19,7 @@ const TONE: Record<SubmissionStatus, string> = {
   verifying: BADGE_TONE.progress,
   passed: BADGE_TONE.done,
   failed: BADGE_TONE.attention,
+  sending: BADGE_TONE.progress,
   sent: BADGE_TONE.done,
 };
 
@@ -25,9 +27,12 @@ export function submitStatusBadge(status: SubmissionStatus): string {
   return `${BADGE_BOX} ${TONE[status]}`;
 }
 
-/** 다시 검증을 걸 수 있는 상태 — 통과·발송한 파일은 다시 걸지 않는다(계획 Task 8). */
+/**
+ * 다시 검증을 걸 수 있는 상태. 통과한 파일도 포함한다 — 통과 뒤 파일이 바뀌면 발송이
+ * '다시 검증하세요' 로 막히는데 버튼이 없으면 막다른 길이다.
+ */
 export function canRequestVerify(status: SubmissionStatus): boolean {
-  return status === "unverified" || status === "failed";
+  return status === "unverified" || status === "failed" || status === "passed";
 }
 
 /** 목록 폴더 안 위치 — 빈 값은 `03. 학교별 제출 서류` 바로 아래다. */

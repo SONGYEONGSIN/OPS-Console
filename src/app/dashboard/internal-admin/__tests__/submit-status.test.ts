@@ -14,14 +14,16 @@ describe("submit-status", () => {
       verifying: "검증 중…",
       passed: "통과",
       failed: "실패",
+      sending: "발송 중…",
       sent: "발송완료",
     });
   });
 
-  it("다시 검증은 미검증·실패만", () => {
+  it("다시 검증은 미검증·실패·통과(파일이 바뀐 경우) — 대기·판독·발송 중·발송완료는 아니다", () => {
     expect(canRequestVerify("unverified")).toBe(true);
     expect(canRequestVerify("failed")).toBe(true);
-    for (const s of ["queued", "verifying", "passed", "sent"] as const) {
+    expect(canRequestVerify("passed")).toBe(true);
+    for (const s of ["queued", "verifying", "sending", "sent"] as const) {
       expect(canRequestVerify(s)).toBe(false);
     }
   });

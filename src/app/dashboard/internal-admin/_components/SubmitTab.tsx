@@ -27,9 +27,12 @@ function VerifyAction({ row }: { row: SubmitListRow }) {
   const [error, setError] = useState<string | null>(null);
 
   if (!canRequestVerify(row.status)) {
-    return row.status === "queued" || row.status === "verifying" ? (
-      <span className="text-xs text-muted">검증 중…</span>
-    ) : null;
+    if (row.status !== "queued" && row.status !== "verifying") return null;
+    return (
+      <span className="text-xs text-muted">
+        {row.stalled ? "회사 PC가 아직 가져가지 않았습니다" : "검증 중…"}
+      </span>
+    );
   }
 
   const onClick = (e: MouseEvent) => {
@@ -50,7 +53,7 @@ function VerifyAction({ row }: { row: SubmitListRow }) {
         disabled={pending}
         className={BUTTON}
       >
-        서류 검증
+        {row.status === "passed" ? "다시 검증" : "서류 검증"}
       </button>
       {error && <span className="text-xs text-vermilion">{error}</span>}
     </div>

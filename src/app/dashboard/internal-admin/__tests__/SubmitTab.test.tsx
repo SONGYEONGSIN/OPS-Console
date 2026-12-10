@@ -45,6 +45,7 @@ const row = (over: Partial<SubmitListRow> = {}): SubmitListRow => ({
   verifiedAt: null,
   sentAt: null,
   error: null,
+  stalled: false,
   ...over,
 });
 
@@ -107,7 +108,32 @@ describe("SubmitTab", () => {
     },
   );
 
-  it("passed·sent 에는 [서류 검증]이 없다", () => {
+  it("회사 PC 가 안 가져가면(stalled) 그렇게 알린다", () => {
+    render(
+      <SubmitTab
+        rows={[row({ status: "queued", stalled: true })]}
+        senderName="홍길동"
+      />,
+    );
+    expect(
+      within(rowOf("가나대학교")).getByText(
+        "회사 PC가 아직 가져가지 않았습니다",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("passed 행은 [다시 검증]으로 재검증할 수 있다", async () => {
+    requestVerify.mockResolvedValue({ ok: true });
+    render(
+      <SubmitTab rows={[row({ status: "passed" })]} senderName="홍길동" />,
+    );
+    fireEvent.click(
+      within(rowOf("가나대학교")).getByRole("button", { name: "다시 검증" }),
+    );
+    await waitFor(() => expect(requestVerify).toHaveBeenCalledWith("item-1"));
+  });
+
+  it("sent 에는 검증 버튼이 없다", () => {
     render(
       <SubmitTab
         rows={[
@@ -117,7 +143,7 @@ describe("SubmitTab", () => {
         senderName="홍길동"
       />,
     );
-    expect(screen.queryByRole("button", { name: "서류 검증" })).toBeNull();
+    expect(within(rowOf("다라대학교")).queryByRole("button")).toBeNull();
     expect(within(rowOf("가나대학교")).getByText("통과")).toBeTruthy();
     expect(within(rowOf("다라대학교")).getByText("발송완료")).toBeTruthy();
   });

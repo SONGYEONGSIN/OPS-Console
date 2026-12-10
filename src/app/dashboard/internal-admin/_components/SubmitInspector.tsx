@@ -270,7 +270,7 @@ function noticeText(n: SendNotice): string {
     return "MAIL_DRY_RUN — 실제로 보내지 않았습니다(기록만 남겼습니다)";
   return n.moved
     ? "발송했습니다. 제출완료 폴더로 옮겼습니다."
-    : "발송했습니다. 다만 제출완료 폴더로 옮기지 못했습니다 — 현황표 학교 정보를 확인하세요.";
+    : "발송했습니다. 다만 제출완료 폴더로 옮기지 못했습니다 — 아래 오류를 확인해 직접 옮겨 주세요.";
 }
 
 function Body({ row, senderName }: { row: SubmitListRow; senderName: string }) {

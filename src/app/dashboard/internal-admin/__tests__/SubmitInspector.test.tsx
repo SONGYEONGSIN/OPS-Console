@@ -61,6 +61,7 @@ const row = (over: Partial<SubmitListRow> = {}): SubmitListRow => ({
   verifiedAt: "2026-12-10T00:12:00Z",
   sentAt: null,
   error: null,
+  stalled: false,
   ...over,
 });
 
@@ -175,6 +176,8 @@ describe("SubmitInspector", () => {
     expect(
       await screen.findByText(/제출완료 폴더로 옮기지 못했습니다/),
     ).toBeTruthy();
+    // 이유는 학교 정보만이 아니다(같은 이름 충돌·권한 등) — 실제 오류를 보라고 안내한다
+    expect(screen.queryByText(/현황표 학교 정보를 확인하세요/)).toBeNull();
   });
 
   it("발송 실패 사유를 보여 준다", async () => {
