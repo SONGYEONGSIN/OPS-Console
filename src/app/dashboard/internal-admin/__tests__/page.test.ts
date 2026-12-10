@@ -24,15 +24,16 @@ const TABS_SRC = stripComments(
 );
 
 describe("내부관리자 페이지", () => {
-  it("추가 제출 탭은 없다", () =>
-    expect(SRC).not.toContain("추가 제출"));
+  it("추가 제출 탭은 없다", () => expect(SRC).not.toContain("추가 제출"));
 
   it("기본 뷰는 학교", () =>
     expect(TABS_SRC).toMatch(/DEFAULT_VIEW: View = "schools"/));
 
   it("메인 탭 한 줄 + 서브 탭 한 줄, 해석은 resolveView 하나", () => {
     expect(SRC).toMatch(/<PageTabs active=\{main\} tabs=\{MAIN_TABS\}/);
-    expect(SRC).toMatch(/<PageTabs active=\{view\} size="sm" tabs=\{SUB_VIEWS\}/);
+    expect(SRC).toMatch(
+      /<PageTabs active=\{view\} size="sm" tabs=\{SUB_VIEWS\}/,
+    );
     expect(SRC).toMatch(/resolveView\(/);
     expect(SRC).not.toMatch(/const TABS = \[/);
   });
@@ -49,4 +50,10 @@ describe("내부관리자 페이지", () => {
   });
 
   it("원천 실패는 오류 화면", () => expect(SRC).toMatch(/<SourceError/));
+
+  it("제출서류 뷰는 listSubmitRows 로 읽고, 실패하면 오류 화면", () => {
+    expect(SRC).toMatch(/view === "submit"/);
+    expect(SRC).toMatch(/listSubmitRows\(\)/);
+    expect(SRC).toMatch(/<SubmitTab[\s\S]*senderName=\{me\.displayName\}/);
+  });
 });

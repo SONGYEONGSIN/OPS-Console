@@ -20,6 +20,11 @@ export const SUB_VIEWS = [
   { key: "schools", label: "학교", href: `${BASE}?tab=sms&view=schools` },
   { key: "numbers", label: "발신번호", href: `${BASE}?tab=sms&view=numbers` },
   { key: "checks", label: "확인 필요", href: `${BASE}?tab=sms&view=checks` },
+  {
+    key: "submit",
+    label: "학교 제출서류 발송",
+    href: `${BASE}?tab=sms&view=submit`,
+  },
 ] as const satisfies readonly PageTab[];
 
 export type MainTab = (typeof MAIN_TABS)[number]["key"];
