@@ -17,6 +17,7 @@ import {
 import { kstDateTime } from "@/lib/kst-format";
 import {
   SUBMIT_STATUS_LABEL,
+  verifyProgress,
   folderLabel,
   submitStatusBadge,
 } from "./submit-status";
@@ -79,8 +80,9 @@ function Lines({ items, tone }: { items: string[]; tone: string }) {
   );
 }
 
-function Verdict({ row }: { row: SubmitListRow }) {
+function Verdict({ row, now }: { row: SubmitListRow; now: number }) {
   const { result } = row;
+  const progress = verifyProgress(row, now);
   return (
     <Section title="검증 결과" count={kstDateTime(row.verifiedAt)}>
       <p className="mb-3">
@@ -101,6 +103,13 @@ function Verdict({ row }: { row: SubmitListRow }) {
             </div>
           )}
         </div>
+      ) : progress ? (
+        <p
+          suppressHydrationWarning
+          className={`text-sm ${row.stalled ? "text-vermilion" : "text-muted"}`}
+        >
+          {progress}
+        </p>
       ) : (
         <p className="text-sm text-muted">아직 판독 결과가 없습니다</p>
       )}
@@ -273,7 +282,15 @@ function noticeText(n: SendNotice): string {
     : "발송했습니다. 다만 제출완료 폴더로 옮기지 못했습니다 — 아래 오류를 확인해 직접 옮겨 주세요.";
 }
 
-function Body({ row, senderName }: { row: SubmitListRow; senderName: string }) {
+function Body({
+  row,
+  now,
+  senderName,
+}: {
+  row: SubmitListRow;
+  now: number;
+  senderName: string;
+}) {
   // 발송 성공 뒤 새로고침으로 상태가 sent 가 되면 폼이 사라진다 — 알림은 그 밖에 둔다.
   const [notice, setNotice] = useState<SendNotice | null>(null);
   return (
@@ -302,7 +319,7 @@ function Body({ row, senderName }: { row: SubmitListRow; senderName: string }) {
       </div>
 
       <div className="space-y-5">
-        <Verdict row={row} />
+        <Verdict row={row} now={now} />
         {notice && <p className="text-sm text-ink">{noticeText(notice)}</p>}
         {row.status === "passed" && (
           <>
@@ -331,16 +348,21 @@ function Body({ row, senderName }: { row: SubmitListRow; senderName: string }) {
 /** 학교 제출서류 한 파일 — 판독 결과(쪽 순서표·실패·경고)와, 통과했으면 발송 폼. */
 export function SubmitInspector({
   row,
+  now,
   senderName,
   onClose,
 }: {
   row: SubmitListRow | null;
+  /** 목록을 만든 시각 — '몇 분째' 의 기준 */
+  now: number;
   senderName: string;
   onClose: () => void;
 }) {
   return (
     <InspectorPanel open={row !== null} onClose={onClose}>
-      {row && <Body key={row.itemId} row={row} senderName={senderName} />}
+      {row && (
+        <Body key={row.itemId} row={row} now={now} senderName={senderName} />
+      )}
     </InspectorPanel>
   );
 }

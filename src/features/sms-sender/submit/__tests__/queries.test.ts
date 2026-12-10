@@ -129,6 +129,75 @@ describe("listSubmitRows", () => {
     ]);
   });
 
+  it("검토완료 폴더는 이 기능이 옮긴 것(DB 행 있음)만 남긴다 — 사람이 검토한 옛 파일은 뺀다", async () => {
+    vi.mocked(fetchDocFiles).mockResolvedValue([
+      file(
+        "OLD",
+        "(가천대학교) SMS 발신용 대학 전화번호 등록 서류.pdf",
+        "완료/검토완료",
+      ),
+      file(
+        "MINE",
+        "(동국대학교) SMS 발신용 대학 전화번호 등록 서류.pdf",
+        "완료/검토완료",
+      ),
+    ]);
+    vi.mocked(loadSubmissionRows).mockResolvedValue({
+      ok: true,
+      rows: [
+        {
+          drive_item_id: "MINE",
+          status: "passed",
+          verify_result: null,
+          verified_at: "2026-12-10T01:00:00Z",
+          sent_at: null,
+          error: null,
+          updated_at: "2026-12-10T01:00:00Z",
+          claimed_at: null,
+        },
+      ],
+    } as never);
+    const r = await listSubmitRows();
+    expect(r.ok && r.rows.map((x) => x.itemId)).toEqual(["MINE"]);
+  });
+
+  it("대기 줄은 요청 시각, 판독 줄은 가져간 시각을 싣는다", async () => {
+    vi.mocked(fetchDocFiles).mockResolvedValue([
+      file("Q", "a.pdf", ""),
+      file("V", "b.pdf", ""),
+    ]);
+    const base = {
+      verify_result: null,
+      verified_at: null,
+      sent_at: null,
+      error: null,
+    };
+    vi.mocked(loadSubmissionRows).mockResolvedValue({
+      ok: true,
+      rows: [
+        {
+          ...base,
+          drive_item_id: "Q",
+          status: "queued",
+          updated_at: "2026-12-10T22:38:48Z",
+          claimed_at: null,
+        },
+        {
+          ...base,
+          drive_item_id: "V",
+          status: "verifying",
+          updated_at: "2026-12-10T22:40:00Z",
+          claimed_at: "2026-12-10T22:40:00Z",
+        },
+      ],
+    } as never);
+    const r = await listSubmitRows();
+    expect(r.ok && r.rows.map((x) => [x.requestedAt, x.claimedAt])).toEqual([
+      ["2026-12-10T22:38:48Z", null],
+      [null, "2026-12-10T22:40:00Z"],
+    ]);
+  });
+
   it("Teams 를 못 읽으면 안내 문구", async () => {
     vi.mocked(fetchDocFiles).mockRejectedValue(
       new SourceFetchError("SharePoint 연결 설정이 없습니다."),

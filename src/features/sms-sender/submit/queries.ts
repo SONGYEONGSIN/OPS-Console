@@ -17,6 +17,10 @@ export type SubmitListRow = {
   verifiedAt: string | null;
   sentAt: string | null;
   error: string | null;
+  /** 대기 줄의 검증 요청 시각(그 밖은 null) */
+  requestedAt: string | null;
+  /** 판독 줄의 회사 PC 가 가져간 시각(그 밖은 null) */
+  claimedAt: string | null;
   /** 회사 PC 가 아직 안 가져갔거나 판독에서 멈춘 것 같다 — 폴러가 꺼져 있을 때 드러낸다 */
   stalled: boolean;
 };
@@ -47,10 +51,17 @@ export function schoolOfFile(fileName: string): string {
 
 const isPdf = (name: string) => /\.pdf$/i.test(name);
 const isSubmitted = (folder: string) => folder.startsWith("완료/제출완료");
+/**
+ * 검토완료 폴더는 이 기능이 통과시켜 옮긴 것(DB 행 있음)만 보인다 — 사람이 예전에 검토해 둔
+ * 파일은 목록에서 뺀다(사용자 지시 2026-12-11). 통째로 빼면 통과한 파일을 보낼 길이 없다.
+ */
+const isReviewed = (folder: string) => folder.startsWith("완료/검토완료");
 
 /** 발송 대상 — 제출 서류 폴더의 통합 PDF 중 아직 제출완료로 안 간 것 + DB 상태 */
 export async function listSubmitRows(): Promise<
-  { ok: true; rows: SubmitListRow[] } | { ok: false; message: string }
+  /** now — 목록을 만든 시각. 화면이 '몇 분째' 를 이 시각 기준으로 센다(렌더 중 시계 금지). */
+  | { ok: true; rows: SubmitListRow[]; now: number }
+  | { ok: false; message: string }
 > {
   let files;
   try {
@@ -66,7 +77,12 @@ export async function listSubmitRows(): Promise<
   const now = Date.now();
 
   const rows = files
-    .filter((f) => isPdf(f.name) && !isSubmitted(f.folder))
+    .filter(
+      (f) =>
+        isPdf(f.name) &&
+        !isSubmitted(f.folder) &&
+        (!isReviewed(f.folder) || byId.has(f.id)),
+    )
     .map((f): SubmitListRow => {
       const r = byId.get(f.id);
       return {
@@ -80,8 +96,10 @@ export async function listSubmitRows(): Promise<
         verifiedAt: r?.verified_at ?? null,
         sentAt: r?.sent_at ?? null,
         error: r?.error ?? null,
+        requestedAt: r?.status === "queued" ? r.updated_at : null,
+        claimedAt: r?.status === "verifying" ? r.claimed_at : null,
         stalled: r ? isStalled(r, now) : false,
       };
     });
-  return { ok: true, rows };
+  return { ok: true, rows, now };
 }

@@ -61,12 +61,23 @@ const row = (over: Partial<SubmitListRow> = {}): SubmitListRow => ({
   verifiedAt: "2026-12-10T00:12:00Z",
   sentAt: null,
   error: null,
+  requestedAt: null,
+  claimedAt: null,
   stalled: false,
   ...over,
 });
 
+const NOW = Date.parse("2026-12-11T00:00:00Z");
+
 const renderIt = (r: SubmitListRow | null) =>
-  render(<SubmitInspector row={r} senderName="홍길동" onClose={() => {}} />);
+  render(
+    <SubmitInspector
+      row={r}
+      now={NOW}
+      senderName="홍길동"
+      onClose={() => {}}
+    />,
+  );
 
 const sendBtn = () =>
   screen.getByRole("button", { name: "발송" }) as HTMLButtonElement;
@@ -80,6 +91,22 @@ describe("SubmitInspector", () => {
   it("row 가 없으면 아무것도 안 그린다", () => {
     renderIt(null);
     expect(screen.queryByText("인스펙터 · 제출서류")).toBeNull();
+  });
+
+  it("대기 중이면 검증 결과 자리에 지금 어디까지 왔는지 적는다", () => {
+    renderIt(
+      row({
+        status: "queued",
+        result: null,
+        verifiedAt: null,
+        requestedAt: new Date(NOW - 2 * 60_000).toISOString(),
+      }),
+    );
+    expect(screen.getByText("대기 중")).toBeTruthy();
+    expect(
+      screen.getByText(/회사 PC가 가져가길 기다리는 중 \(요청 .+, 2분째\)/),
+    ).toBeTruthy();
+    expect(screen.queryByText("아직 판독 결과가 없습니다")).toBeNull();
   });
 
   it("쪽 순서표 — 쪽·서류·발급일", () => {
