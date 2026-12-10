@@ -16,6 +16,7 @@ import {
   type IncidentReportRow,
 } from "@/features/incident-reports/schemas";
 import { BADGE_TONE } from "../badge-tone";
+import { departmentCc } from "@/features/incidents/department-cc";
 
 const STATUS_TONE = {
   미처리: BADGE_TONE.idle,
@@ -59,6 +60,9 @@ function TabButton({
 }
 
 function IncidentInfo({ row }: { row: ListRow }) {
+  const ccName = row.incidentDepartment
+    ? (departmentCc(row.incidentDepartment)?.name ?? null)
+    : null;
   const status = row.incidentStatus ?? "미처리";
 
   return (
@@ -124,6 +128,8 @@ function IncidentInfo({ row }: { row: ListRow }) {
             { term: "담당부서", desc: row.incidentDepartment ?? "—" },
             { term: "담당자", desc: row.incidentAssigneeName ?? "—" },
             { term: "보고자", desc: row.incidentReporterName ?? "—" },
+            // 메일 참조와 같은 규칙 — 운영2팀은 허승철 부장도 받는다.
+            ...(ccName ? [{ term: "참조", desc: ccName }] : []),
           ]}
         />
       </Section>
