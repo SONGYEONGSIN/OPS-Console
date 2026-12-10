@@ -142,6 +142,25 @@ describe("getDownloadUrl / downloadItem", () => {
     });
   });
 
+  it("주소는 content.downloadUrl 로 고른다 — $select 에 @microsoft.graph.downloadUrl 을 쓰면 Graph 가 그 칸을 빼고 준다(운영 실측 2026-12-11)", async () => {
+    const calls = mockFetch((url) =>
+      url.includes("/drives/D/items/I1")
+        ? new Response(
+            JSON.stringify({
+              id: "I1",
+              eTag: "E1",
+              "@microsoft.graph.downloadUrl": "https://dl/x",
+            }),
+            { status: 200 },
+          )
+        : undefined,
+    );
+    await getDownloadUrl("D", "I1");
+    const url = decodeURIComponent(calls[0].url);
+    expect(url).toContain("$select=id,eTag,content.downloadUrl");
+    expect(url).not.toContain("$select=id,eTag,@microsoft.graph.downloadUrl");
+  });
+
   it("downloadItem 은 다운로드 주소에서 바이트를 받는다", async () => {
     const calls = mockFetch((url) => {
       if (url.startsWith("https://dl/x"))
