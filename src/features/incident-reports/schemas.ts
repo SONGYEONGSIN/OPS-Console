@@ -67,6 +67,8 @@ export const incidentReportRowSchema = z.object({
   director_name: z.string().nullable(),
   /** 부장 승인자 메일 — 2단계 승인(pending_director)의 권한 판정. 서버만 쓴다. */
   director_email: z.string().email().nullable(),
+  /** 팀장 승인 시각 — 2단계든 1단계든 팀장이 승인한 때. 다시 요청·승인 취소 때 비운다. 서버만 쓴다. */
+  team_approved_at: z.string().nullable(),
   director_role: z.string().nullable().default(null),
   ceo_name: z.string().nullable(),
   ceo_role: z.string().nullable().default(null),

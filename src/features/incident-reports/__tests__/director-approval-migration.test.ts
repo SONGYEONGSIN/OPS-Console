@@ -49,6 +49,12 @@ describe("20261210 경위서 부장 승인 마이그레이션", () => {
     );
   });
 
+  it("팀장 승인 시각 칼럼을 더하고 authenticated 에 grant 하지 않는다", () => {
+    const s = sql();
+    expect(s).toContain("add column if not exists team_approved_at timestamptz");
+    expect(s).not.toMatch(/grant[^;]*team_approved_at/);
+  });
+
   it("스키마 캐시를 다시 읽힌다", () => {
     expect(sql()).toContain("notify pgrst, 'reload schema'");
   });

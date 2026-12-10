@@ -45,6 +45,7 @@ const report: IncidentReportRow = {
   approver_role: "팀장",
   director_name: null,
   director_email: null,
+  team_approved_at: null,
   director_role: null,
   ceo_name: null,
   ceo_role: null,

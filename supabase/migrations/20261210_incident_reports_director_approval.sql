@@ -1,6 +1,6 @@
 -- 경위서 부장 승인 단계 (2026-12-10)
 -- 팀장 승인 뒤 부장 승인을 한 번 더 받는다(팀장 = 부장이면 한 번). 새 상태 pending_director 와
--- 부장 메일 칼럼 director_email 을 더한다.
+-- 부장 메일 칼럼 director_email, 팀장 승인 시각 team_approved_at 을 더한다.
 --
 -- director_email 은 결재 칸이라 authenticated 에 grant 하지 않는다 — 쓰기 잠금
 -- (20261126_incident_reports_write_lock.sql)대로 서버(service_role)만 쓴다.
@@ -19,6 +19,10 @@ alter table public.incident_reports
 
 alter table public.incident_reports
   add column if not exists director_email text;
+
+-- 팀장 승인 시각 — 감사 추적용(활동 로그만으로는 DB 에서 못 본다). 결재 칸이라 grant 없음.
+alter table public.incident_reports
+  add column if not exists team_approved_at timestamptz;
 
 -- 기존 행: 결재선에 이름만 있던 부장을 운영자 메일로 채운다. 승인 대기 중인 경위서가
 -- 팀장 승인 뒤 부장에게 넘어가야 하기 때문이다. 영업팀 부장은 결재선에 들지 않는다.

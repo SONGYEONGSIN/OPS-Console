@@ -314,7 +314,13 @@ export async function submitForApproval(
   const r = await transition(
     id,
     ["draft", "rejected"],
-    { status: "pending_approval", reject_reason: null, ...chainPatch },
+    // 다시 요청하면 팀장부터 다시 — 이전 팀장 승인 시각을 비운다.
+    {
+      status: "pending_approval",
+      reject_reason: null,
+      team_approved_at: null,
+      ...chainPatch,
+    },
     "제출할 수 없는 상태입니다.",
   );
   if (r.ok) {
@@ -394,10 +400,15 @@ export async function approveIncidentReport(
     }
   }
 
+  const now = new Date().toISOString();
+  // 팀장 단계에서 바로 최종 승인하면 그 시각이 팀장 승인 시각이기도 하다.
+  // 부장 단계 승인은 이미 남은 팀장 승인 시각을 덮지 않는다.
+  const teamStamp =
+    rep.status === "pending_approval" ? { team_approved_at: now } : {};
   const r = await transition(
     id,
     [rep.status],
-    { status: "approved", approved_at: new Date().toISOString(), ...snapshot },
+    { status: "approved", approved_at: now, ...teamStamp, ...snapshot },
     "승인할 수 없는 상태입니다.",
   );
   if (r.ok) {
@@ -442,7 +453,7 @@ async function forwardToDirector(
   const r = await transition(
     id,
     ["pending_approval"],
-    { status: "pending_director" },
+    { status: "pending_director", team_approved_at: new Date().toISOString() },
     "승인할 수 없는 상태입니다.",
   );
   if (r.ok) {
@@ -552,6 +563,7 @@ export async function revokeApproval(id: string): Promise<ReportActionResult> {
     {
       status: "draft",
       approved_at: null,
+      team_approved_at: null,
       doc_number: null,
       sharepoint_url: null,
     },

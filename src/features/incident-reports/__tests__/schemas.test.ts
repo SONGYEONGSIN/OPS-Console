@@ -88,4 +88,10 @@ describe("부장 승인 대기 상태", () => {
     expect(shape.director_email.safeParse(null).success).toBe(true);
     expect(shape.director_email.safeParse("a@b.com").success).toBe(true);
   });
+
+  it("row 스키마가 team_approved_at 을 받는다(null 허용)", () => {
+    const shape = incidentReportRowSchema.shape;
+    expect(shape.team_approved_at.safeParse(null).success).toBe(true);
+    expect(shape.team_approved_at.safeParse("2026-12-10T01:00:00Z").success).toBe(true);
+  });
 });
