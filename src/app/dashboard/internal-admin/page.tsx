@@ -4,6 +4,7 @@ import { PageHeader } from "../_components/page-header/PageHeader";
 import { PageTabs } from "@/components/common/PageTabs";
 import { requireMenu } from "@/features/auth/menu-guard";
 import { getSmsSenderData } from "@/features/sms-sender/queries";
+import { listSubmitRows } from "@/features/sms-sender/submit/queries";
 import { getStatusRefreshView } from "@/features/sms-sender/status-refresh/history";
 import type { StatusRefreshView } from "@/features/sms-sender/status-refresh/contract";
 import {
@@ -34,6 +35,7 @@ import type { ListContext } from "./_components/SmsListShell";
 import { SchoolsTab } from "./_components/SchoolsTab";
 import { NumbersTab } from "./_components/NumbersTab";
 import { ChecksTab } from "./_components/ChecksTab";
+import { SubmitTab } from "./_components/SubmitTab";
 
 /**
  * 프로젝트 > 내부관리자 — SMS 발신번호 사전등록 현황을 찾아보는 자리(읽기 전용).
@@ -80,6 +82,23 @@ export default async function InternalAdminPage({
       <PageTabs active={view} size="sm" tabs={SUB_VIEWS} />
     </>
   );
+
+  // 제출서류 발송은 현황 xlsm 이 아니라 제출 서류 폴더·DB 를 읽는다 — 현황 파일이
+  // 깨져도 발송 목록은 열린다.
+  if (view === "submit") {
+    const submit = await listSubmitRows();
+    return (
+      <div className="flex flex-col">
+        {header}
+        {tabs}
+        {submit.ok ? (
+          <SubmitTab rows={submit.rows} senderName={me.displayName} />
+        ) : (
+          <SourceError message={submit.message} />
+        )}
+      </div>
+    );
+  }
 
   const result = await getSmsSenderData();
   if (!result.ok) {

@@ -20,6 +20,11 @@ describe("내부관리자 탭", () => {
       ["schools", "학교", "/dashboard/internal-admin?tab=sms&view=schools"],
       ["numbers", "발신번호", "/dashboard/internal-admin?tab=sms&view=numbers"],
       ["checks", "확인 필요", "/dashboard/internal-admin?tab=sms&view=checks"],
+      [
+        "submit",
+        "학교 제출서류 발송",
+        "/dashboard/internal-admin?tab=sms&view=submit",
+      ],
     ]);
   });
 
@@ -33,7 +38,7 @@ describe("내부관리자 탭", () => {
 });
 
 describe("resolveView", () => {
-  it.each(["schools", "numbers", "checks"] as const)(
+  it.each(["schools", "numbers", "checks", "submit"] as const)(
     "새 형식 tab=sms&view=%s",
     (v) => expect(resolveView("sms", v)).toBe(v),
   );

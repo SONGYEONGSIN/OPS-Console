@@ -1,0 +1,36 @@
+import type { SubmissionStatus } from "@/features/sms-sender/submit/schemas";
+import { BADGE_TONE } from "@/app/dashboard/_components/inspector/list-variants/badge-tone";
+import { BADGE_BOX } from "./doc-mark";
+
+/** 검증 상태 → 화면 글자. 큐에 쌓였든 판독 중이든 사람에게는 같은 '검증 중'이다. */
+export const SUBMIT_STATUS_LABEL: Record<SubmissionStatus, string> = {
+  unverified: "미검증",
+  queued: "검증 중…",
+  verifying: "검증 중…",
+  passed: "통과",
+  failed: "실패",
+  sent: "발송완료",
+};
+
+const TONE: Record<SubmissionStatus, string> = {
+  unverified: BADGE_TONE.idle,
+  queued: BADGE_TONE.progress,
+  verifying: BADGE_TONE.progress,
+  passed: BADGE_TONE.done,
+  failed: BADGE_TONE.attention,
+  sent: BADGE_TONE.done,
+};
+
+export function submitStatusBadge(status: SubmissionStatus): string {
+  return `${BADGE_BOX} ${TONE[status]}`;
+}
+
+/** 다시 검증을 걸 수 있는 상태 — 통과·발송한 파일은 다시 걸지 않는다(계획 Task 8). */
+export function canRequestVerify(status: SubmissionStatus): boolean {
+  return status === "unverified" || status === "failed";
+}
+
+/** 목록 폴더 안 위치 — 빈 값은 `03. 학교별 제출 서류` 바로 아래다. */
+export function folderLabel(folder: string): string {
+  return folder === "" ? "최상위" : folder;
+}
