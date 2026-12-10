@@ -260,3 +260,57 @@ describe("sendIncidentMail — 4년제 참조(이사님·영업자)", () => {
     expect(result).toMatchObject({ ok: true, status: "dry_run", cc: ["llh@jinhak.com"] });
   });
 });
+
+describe("sendIncidentMail — 운영2팀 사고는 허승철 부장 참조", () => {
+  const team2 = {
+    ...incident,
+    department: "운영부-운영2팀",
+    reporter_email: "ys1114@jinhakapply.com",
+    reporter_name: "송영신",
+  };
+
+  it("운영2팀 사고는 허승철 부장을 CC 로 넣는다(4년제 참조 앞에)", async () => {
+    mockGetCurrentOperator.mockResolvedValue(me);
+    mockGetById.mockResolvedValue(team2);
+    mockSendGraphMail.mockResolvedValue({ ok: true, messageId: "m" });
+    mockLoadIncidentCc.mockResolvedValue({
+      cc: [{ email: "llh@jinhak.com", name: "이이화" }],
+      note: null,
+    });
+
+    const result = await sendIncidentMail({ incidentId: team2.id });
+
+    expect(mockSendGraphMail.mock.calls[0][0].toEmail).toBe("ys1114@jinhakapply.com");
+    expect(mockSendGraphMail.mock.calls[0][0].cc).toEqual([
+      { email: "alcure23@jinhakapply.com", name: "허승철" },
+      { email: "llh@jinhak.com", name: "이이화" },
+    ]);
+    expect(result).toMatchObject({
+      ok: true,
+      cc: ["alcure23@jinhakapply.com", "llh@jinhak.com"],
+    });
+  });
+
+  it("4년제가 아니어도(다른 참조 없음) 허승철 부장은 참조로 받는다", async () => {
+    mockGetCurrentOperator.mockResolvedValue(me);
+    mockGetById.mockResolvedValue(team2);
+    mockSendGraphMail.mockResolvedValue({ ok: true, messageId: "m" });
+
+    await sendIncidentMail({ incidentId: team2.id });
+
+    expect(mockSendGraphMail.mock.calls[0][0].cc).toEqual([
+      { email: "alcure23@jinhakapply.com", name: "허승철" },
+    ]);
+  });
+
+  it("운영1팀 사고는 허승철 부장이 받는 사람이라 참조에 또 넣지 않는다", async () => {
+    mockGetCurrentOperator.mockResolvedValue(me);
+    mockGetById.mockResolvedValue(incident);
+    mockSendGraphMail.mockResolvedValue({ ok: true, messageId: "m" });
+
+    await sendIncidentMail({ incidentId: incident.id });
+
+    expect(mockSendGraphMail.mock.calls[0][0].toEmail).toBe("alcure23@jinhakapply.com");
+    expect(mockSendGraphMail.mock.calls[0][0].cc).toBeUndefined();
+  });
+});

@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { renderIncidentPdf } from "@/lib/pdf/incident-pdf";
 import { getIncidentById } from "./queries";
 import { loadIncidentCc } from "./cc-queries";
+import { withDepartmentCc } from "./cc";
 import {
   buildIncidentMailSubject,
   buildIncidentMailHtml,
@@ -65,8 +66,15 @@ export async function sendIncidentMail(
   };
 
   // 4년제 대학이면 이사님·그 대학 영업자를 참조로(cc.ts).
-  const { cc, note: ccNote } = await loadIncidentCc(
+  // 운영2팀 사고는 허승철 부장도 참조로(withDepartmentCc).
+  const loaded = await loadIncidentCc(
     incident.university_name,
+    incident.reporter_email,
+  );
+  const ccNote = loaded.note;
+  const cc = withDepartmentCc(
+    loaded.cc,
+    incident.department,
     incident.reporter_email,
   );
   const ccEmails = cc.map((c) => c.email);

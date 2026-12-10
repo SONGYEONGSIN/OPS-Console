@@ -1,6 +1,7 @@
 import type { AssignmentSheet } from "@/features/assignments/schemas";
 import { normalizeUniversityName } from "@/features/assignments/import";
 import { SALES_TEAM } from "@/features/auth/operators";
+import type { IncidentDepartment } from "./schemas";
 
 /**
  * 사고보고 메일 참조(CC) — **4년제 대학이면 이사님 + 그 대학 영업자**(사용자 지시 2026-11-24).
@@ -84,4 +85,24 @@ export function pickIncidentCc(input: {
     unmatchedSales:
       sales.salesName && salesPeople.length === 0 ? sales.salesName : null,
   };
+}
+
+/**
+ * 담당부서별 고정 참조 — 운영2팀 사고도 허승철 부장이 참조로 받는다(사용자 지시 2026-12-10).
+ * 운영1팀은 허승철 부장이 받는 사람이라 넣지 않는다. 4년제 참조보다 앞에 둔다.
+ */
+const DEPARTMENT_CC: Partial<
+  Record<IncidentDepartment, { email: string; name: string }>
+> = {
+  "운영부-운영2팀": { email: "alcure23@jinhakapply.com", name: "허승철" },
+};
+
+export function withDepartmentCc(
+  cc: { email: string; name: string }[],
+  department: IncidentDepartment,
+  reporterEmail: string,
+): { email: string; name: string }[] {
+  const fixed = DEPARTMENT_CC[department];
+  if (!fixed || fixed.email === reporterEmail) return cc;
+  return [fixed, ...cc.filter((c) => c.email !== fixed.email)];
 }
