@@ -7,6 +7,7 @@ import { DateInput } from "@/components/common/DateInput";
 import { HandlingRowsEditor } from "../../HandlingRowsEditor";
 import { SEVERITY_REQUIRED } from "@/features/incidents/schemas";
 import { SeverityField } from "./SeverityField";
+import { departmentCc } from "@/features/incidents/department-cc";
 
 const APP_TYPE_OPTIONS = ["공통원서", "일반원서", "공공원서", "PIMS"] as const;
 const STATUS_OPTIONS = ["미처리", "처리중", "처리완료", "보류"] as const;
@@ -111,6 +112,8 @@ export function IncidentEditForm({
 
   const department = row.incidentDepartment ?? "운영부-운영1팀";
   const reporterName = REPORTER_BY_DEPARTMENT[department];
+  // 메일 참조와 같은 규칙 — 운영2팀은 허승철 부장도 받는다.
+  const ccName = departmentCc(department)?.name ?? null;
 
   return (
     <form
@@ -408,6 +411,9 @@ export function IncidentEditForm({
             {reporterName}
             <span className="ml-1 text-2xs text-muted">(부서 매핑)</span>
           </p>
+          {ccName ? (
+            <p className="mt-1 text-2xs text-muted">{`참조 ${ccName}`}</p>
+          ) : null}
         </div>
       </div>
 

@@ -160,3 +160,25 @@ describe("IncidentEditForm — 사고 등급", () => {
     expect(document.activeElement).toBe(severity);
   });
 });
+
+describe("IncidentEditForm — 메일 참조 표시", () => {
+  const form = (department: string) =>
+    render(
+      <IncidentEditForm
+        row={{ id: "x", name: "기존", incidentDepartment: department } as unknown as ListRow}
+        setRow={vi.fn()}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+  it("운영2팀이면 보고자 옆에 허승철 부장 참조를 보여 준다(메일과 같은 규칙)", () => {
+    form("운영부-운영2팀");
+    expect(screen.getByText("참조 허승철")).toBeInTheDocument();
+  });
+
+  it("운영1팀은 허승철 부장이 보고자라 참조를 따로 적지 않는다", () => {
+    form("운영부-운영1팀");
+    expect(screen.queryByText(/^참조 /)).toBeNull();
+  });
+});
