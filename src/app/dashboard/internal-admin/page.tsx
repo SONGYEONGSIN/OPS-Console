@@ -92,7 +92,11 @@ export default async function InternalAdminPage({
         {header}
         {tabs}
         {submit.ok ? (
-          <SubmitTab rows={submit.rows} senderName={me.displayName} />
+          <SubmitTab
+            rows={submit.rows}
+            now={submit.now}
+            senderName={me.displayName}
+          />
         ) : (
           <SourceError message={submit.message} />
         )}

@@ -45,9 +45,13 @@ const row = (over: Partial<SubmitListRow> = {}): SubmitListRow => ({
   verifiedAt: null,
   sentAt: null,
   error: null,
+  requestedAt: null,
+  claimedAt: null,
   stalled: false,
   ...over,
 });
+
+const NOW = Date.parse("2026-12-11T00:00:00Z");
 
 const rowOf = (school: string) =>
   screen.getByText(school).closest("tr") as HTMLElement;
@@ -59,7 +63,7 @@ describe("SubmitTab", () => {
   });
 
   it("제목과 건수, 열 머리", () => {
-    render(<SubmitTab rows={[row()]} senderName="홍길동" />);
+    render(<SubmitTab rows={[row()]} now={NOW} senderName="홍길동" />);
     expect(
       screen.getByRole("heading", { name: "학교 제출서류 발송" }),
     ).toBeTruthy();
@@ -76,6 +80,7 @@ describe("SubmitTab", () => {
           row(),
           row({ itemId: "i2", school: "다라대학교", folder: "진행 중" }),
         ]}
+        now={NOW}
         senderName="홍길동"
       />,
     );
@@ -87,7 +92,9 @@ describe("SubmitTab", () => {
     "%s 행의 [서류 검증] → requestVerify(itemId) 후 새로고침",
     async (status) => {
       requestVerify.mockResolvedValue({ ok: true });
-      render(<SubmitTab rows={[row({ status })]} senderName="홍길동" />);
+      render(
+        <SubmitTab rows={[row({ status })]} now={NOW} senderName="홍길동" />,
+      );
       fireEvent.click(
         within(rowOf("가나대학교")).getByRole("button", { name: "서류 검증" }),
       );
@@ -96,36 +103,113 @@ describe("SubmitTab", () => {
     },
   );
 
-  it.each(["queued", "verifying"] as const)(
-    "%s 은 버튼 대신 검증 중…",
-    (status) => {
-      render(<SubmitTab rows={[row({ status })]} senderName="홍길동" />);
-      const tr = rowOf("가나대학교");
-      expect(
-        within(tr).queryByRole("button", { name: "서류 검증" }),
-      ).toBeNull();
-      expect(within(tr).getAllByText("검증 중…").length).toBeGreaterThan(0);
-    },
-  );
-
-  it("회사 PC 가 안 가져가면(stalled) 그렇게 알린다", () => {
+  it("대기 행은 버튼 대신 지금 어디까지 왔는지 적는다", () => {
     render(
       <SubmitTab
-        rows={[row({ status: "queued", stalled: true })]}
+        rows={[
+          row({
+            status: "queued",
+            requestedAt: new Date(NOW - 60_000).toISOString(),
+          }),
+        ]}
+        now={NOW}
+        senderName="홍길동"
+      />,
+    );
+    const tr = rowOf("가나대학교");
+    expect(within(tr).queryByRole("button", { name: "서류 검증" })).toBeNull();
+    expect(within(tr).getByText("대기 중")).toBeTruthy();
+    expect(
+      within(tr).getByText(/회사 PC가 가져가길 기다리는 중 \(요청 .+, 1분째\)/),
+    ).toBeTruthy();
+  });
+
+  it("판독 행은 회사 PC 가 가져간 시각을 적는다", () => {
+    render(
+      <SubmitTab
+        rows={[
+          row({
+            status: "verifying",
+            claimedAt: new Date(NOW - 3 * 60_000).toISOString(),
+          }),
+        ]}
+        now={NOW}
+        senderName="홍길동"
+      />,
+    );
+    const tr = rowOf("가나대학교");
+    expect(within(tr).getByText("판독 중")).toBeTruthy();
+    expect(
+      within(tr).getByText(/회사 PC가 판독하는 중 \(.+ 시작, 3분째\)/),
+    ).toBeTruthy();
+  });
+
+  it("회사 PC 가 안 가져가면(stalled) 무엇을 확인할지 알린다", () => {
+    render(
+      <SubmitTab
+        rows={[
+          row({
+            status: "queued",
+            stalled: true,
+            requestedAt: new Date(NOW - 38 * 60_000).toISOString(),
+          }),
+        ]}
+        now={NOW}
         senderName="홍길동"
       />,
     );
     expect(
       within(rowOf("가나대학교")).getByText(
-        "회사 PC가 아직 가져가지 않았습니다",
+        "회사 PC가 38분째 가져가지 않습니다 — 판독 프로그램 등록과 PC 전원을 확인하세요",
       ),
     ).toBeTruthy();
+  });
+
+  it("대기·판독 중인 행이 있으면 15초마다 저절로 새로고침한다", () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <SubmitTab
+          rows={[
+            row({ status: "queued", requestedAt: new Date(NOW).toISOString() }),
+          ]}
+          now={NOW}
+          senderName="홍길동"
+        />,
+      );
+      expect(refresh).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(15_000);
+      expect(refresh).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("진행 중인 행이 없으면 새로고침하지 않는다", () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <SubmitTab
+          rows={[row({ status: "passed" })]}
+          now={NOW}
+          senderName="홍길동"
+        />,
+      );
+      vi.advanceTimersByTime(60_000);
+      expect(refresh).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("passed 행은 [다시 검증]으로 재검증할 수 있다", async () => {
     requestVerify.mockResolvedValue({ ok: true });
     render(
-      <SubmitTab rows={[row({ status: "passed" })]} senderName="홍길동" />,
+      <SubmitTab
+        rows={[row({ status: "passed" })]}
+        now={NOW}
+        senderName="홍길동"
+      />,
     );
     fireEvent.click(
       within(rowOf("가나대학교")).getByRole("button", { name: "다시 검증" }),
@@ -140,6 +224,7 @@ describe("SubmitTab", () => {
           row({ status: "passed" }),
           row({ itemId: "i2", school: "다라대학교", status: "sent" }),
         ]}
+        now={NOW}
         senderName="홍길동"
       />,
     );
@@ -150,27 +235,58 @@ describe("SubmitTab", () => {
 
   it("검증 요청이 실패하면 사유를 보여 주고 새로고침하지 않는다", async () => {
     requestVerify.mockResolvedValue({ ok: false, error: "권한이 없습니다" });
-    render(<SubmitTab rows={[row()]} senderName="홍길동" />);
+    render(<SubmitTab rows={[row()]} now={NOW} senderName="홍길동" />);
     fireEvent.click(screen.getByRole("button", { name: "서류 검증" }));
     expect(await screen.findByText("권한이 없습니다")).toBeTruthy();
     expect(refresh).not.toHaveBeenCalled();
   });
 
-  it("[서류 검증] 클릭은 행 선택(인스펙터)을 열지 않는다", async () => {
+  it("[서류 검증] 이 접수되면 그 파일의 인스펙터를 열어 진행을 보여 준다", async () => {
     requestVerify.mockResolvedValue({ ok: true });
-    render(<SubmitTab rows={[row()]} senderName="홍길동" />);
+    render(<SubmitTab rows={[row()]} now={NOW} senderName="홍길동" />);
     fireEvent.click(screen.getByRole("button", { name: "서류 검증" }));
+    expect(await screen.findByText("인스펙터 · 제출서류")).toBeTruthy();
+  });
+
+  it("[서류 검증] 이 거절되면 인스펙터를 열지 않는다", async () => {
+    requestVerify.mockResolvedValue({ ok: false, error: "권한이 없습니다" });
+    render(<SubmitTab rows={[row()]} now={NOW} senderName="홍길동" />);
+    fireEvent.click(screen.getByRole("button", { name: "서류 검증" }));
+    await screen.findByText("권한이 없습니다");
     expect(screen.queryByText("인스펙터 · 제출서류")).toBeNull();
   });
 
+  it("인스펙터가 진행 중인 파일을 보고 있으면 5초마다 새로고침한다", () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <SubmitTab
+          rows={[
+            row({
+              status: "verifying",
+              claimedAt: new Date(NOW).toISOString(),
+            }),
+          ]}
+          now={NOW}
+          senderName="홍길동"
+        />,
+      );
+      fireEvent.click(rowOf("가나대학교"));
+      vi.advanceTimersByTime(5_000);
+      expect(refresh).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("행을 누르면 인스펙터가 열린다", () => {
-    render(<SubmitTab rows={[row()]} senderName="홍길동" />);
+    render(<SubmitTab rows={[row()]} now={NOW} senderName="홍길동" />);
     fireEvent.click(rowOf("가나대학교"));
     expect(screen.getByText("인스펙터 · 제출서류")).toBeTruthy();
   });
 
   it("행이 없으면 빈 상태 문구", () => {
-    render(<SubmitTab rows={[]} senderName="홍길동" />);
+    render(<SubmitTab rows={[]} now={NOW} senderName="홍길동" />);
     expect(screen.getByText("제출할 통합 PDF가 없습니다")).toBeTruthy();
   });
 });

@@ -17,6 +17,7 @@ import {
 import { kstDateTime } from "@/lib/kst-format";
 import {
   SUBMIT_STATUS_LABEL,
+  verifyProgress,
   folderLabel,
   submitStatusBadge,
 } from "./submit-status";
@@ -79,8 +80,66 @@ function Lines({ items, tone }: { items: string[]; tone: string }) {
   );
 }
 
-function Verdict({ row }: { row: SubmitListRow }) {
+type StepState = "done" | "current" | "todo";
+
+const VERIFY_STEPS = ["요청 접수", "회사 PC 판독", "판정·결과"] as const;
+/** 대기·판독 중에는 늘 같은 자리다 — 요청은 접수됐고, 회사 PC 판독을 기다리거나 하는 중. */
+const STEP_STATES: StepState[] = ["done", "current", "todo"];
+
+const STEP_MARK: Record<StepState, string> = {
+  done: "border-ink bg-ink text-cream",
+  current: "border-vermilion bg-vermilion text-cream",
+  todo: "border-line-soft bg-paper text-muted",
+};
+
+/**
+ * 검증 진행 단계 — 판정은 서버가 판독 보고를 받는 즉시(수 초) 끝내므로 따로 진행 칸을 두지
+ * 않는다. 회사 PC 판독이 끝나면 곧바로 결과·발송 폼으로 바뀐다(목록이 5초마다 다시 받는다).
+ */
+function VerifySteps({
+  row,
+  progress,
+}: {
+  row: SubmitListRow;
+  progress: string;
+}) {
+  return (
+    <ol aria-label="검증 진행" className="space-y-3">
+      {VERIFY_STEPS.map((label, i) => {
+        const state = STEP_STATES[i];
+        return (
+          <li key={label} data-state={state} className="flex gap-3">
+            <span
+              aria-hidden
+              className={`flex h-5 w-5 shrink-0 items-center justify-center border text-xs tabular-nums ${STEP_MARK[state]}`}
+            >
+              {i + 1}
+            </span>
+            <div className="min-w-0">
+              <p
+                className={`text-sm ${state === "todo" ? "text-muted" : "text-ink"}`}
+              >
+                {label}
+              </p>
+              {state === "current" && (
+                <p
+                  suppressHydrationWarning
+                  className={`mt-0.5 text-xs ${row.stalled ? "text-vermilion" : "text-muted"}`}
+                >
+                  {progress}
+                </p>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Verdict({ row, now }: { row: SubmitListRow; now: number }) {
   const { result } = row;
+  const progress = verifyProgress(row, now);
   return (
     <Section title="검증 결과" count={kstDateTime(row.verifiedAt)}>
       <p className="mb-3">
@@ -88,7 +147,10 @@ function Verdict({ row }: { row: SubmitListRow }) {
           {SUBMIT_STATUS_LABEL[row.status]}
         </span>
       </p>
-      {result ? (
+      {/* 진행 중이면 지난 판독 결과보다 진행이 먼저다 — 다시 검증 중인데 옛 결과가 보이면 안 된다. */}
+      {progress ? (
+        <VerifySteps row={row} progress={progress} />
+      ) : result ? (
         <div className="space-y-3">
           <PagesTable result={result} />
           {result.judgement.failures.length > 0 && (
@@ -273,7 +335,15 @@ function noticeText(n: SendNotice): string {
     : "발송했습니다. 다만 제출완료 폴더로 옮기지 못했습니다 — 아래 오류를 확인해 직접 옮겨 주세요.";
 }
 
-function Body({ row, senderName }: { row: SubmitListRow; senderName: string }) {
+function Body({
+  row,
+  now,
+  senderName,
+}: {
+  row: SubmitListRow;
+  now: number;
+  senderName: string;
+}) {
   // 발송 성공 뒤 새로고침으로 상태가 sent 가 되면 폼이 사라진다 — 알림은 그 밖에 둔다.
   const [notice, setNotice] = useState<SendNotice | null>(null);
   return (
@@ -302,7 +372,7 @@ function Body({ row, senderName }: { row: SubmitListRow; senderName: string }) {
       </div>
 
       <div className="space-y-5">
-        <Verdict row={row} />
+        <Verdict row={row} now={now} />
         {notice && <p className="text-sm text-ink">{noticeText(notice)}</p>}
         {row.status === "passed" && (
           <>
@@ -331,16 +401,21 @@ function Body({ row, senderName }: { row: SubmitListRow; senderName: string }) {
 /** 학교 제출서류 한 파일 — 판독 결과(쪽 순서표·실패·경고)와, 통과했으면 발송 폼. */
 export function SubmitInspector({
   row,
+  now,
   senderName,
   onClose,
 }: {
   row: SubmitListRow | null;
+  /** 목록을 만든 시각 — '몇 분째' 의 기준 */
+  now: number;
   senderName: string;
   onClose: () => void;
 }) {
   return (
     <InspectorPanel open={row !== null} onClose={onClose}>
-      {row && <Body key={row.itemId} row={row} senderName={senderName} />}
+      {row && (
+        <Body key={row.itemId} row={row} now={now} senderName={senderName} />
+      )}
     </InspectorPanel>
   );
 }
