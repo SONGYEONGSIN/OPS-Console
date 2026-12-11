@@ -135,15 +135,19 @@ export const ADMIN_ONLY_MENU_SLUGS = new Set([
 ]);
 
 /**
- * 지정자 전용 메뉴 slug 집합 — admin 과, `allowed_menus` 에 slug 가 들어 있는 운영자만 본다.
- * 부여는 DB 에서 직접 한다(화면 없음). 기본 메뉴에는 넣지 않는다.
+ * viewer 는 못 보는 메뉴 — admin·member 는 보고, viewer 는 `allowed_menus` 에 slug 가
+ * 지정돼 있을 때만 본다. 부여는 DB 에서 직접 한다(화면 없음).
  */
-export const DESIGNATED_ONLY_MENU_SLUGS = new Set(["internal-admin"]);
+export const NO_VIEWER_MENU_SLUGS = new Set(["internal-admin"]);
 
-/** 신규 member 생성 시 기본 allowed_menus — admin 전용·지정자 전용 메뉴를 제외한 전체. */
+/**
+ * 신규 member 생성 시 기본 allowed_menus — admin 전용·viewer 제외 메뉴를 뺀 전체.
+ * viewer 제외 메뉴는 member 가 `allowed_menus` 와 무관하게 보므로 넣지 않는다 —
+ * 넣어 두면 나중에 viewer 로 바뀐 운영자에게 지정 없이 열린다.
+ */
 export function getDefaultMemberMenus(): string[] {
   return getAllMenuSlugs().filter(
-    (s) => !ADMIN_ONLY_MENU_SLUGS.has(s) && !DESIGNATED_ONLY_MENU_SLUGS.has(s),
+    (s) => !ADMIN_ONLY_MENU_SLUGS.has(s) && !NO_VIEWER_MENU_SLUGS.has(s),
   );
 }
 

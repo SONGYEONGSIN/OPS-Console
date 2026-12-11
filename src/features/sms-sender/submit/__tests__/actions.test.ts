@@ -127,10 +127,22 @@ afterEach(() => {
 describe("requestVerify", () => {
   it("권한 없으면 거절", async () => {
     vi.mocked(getCurrentOperator).mockResolvedValue(
-      me({ permission: "member", allowedMenus: ["services"] }),
+      me({ permission: "viewer", allowedMenus: ["services"] }),
     );
     expect((await requestVerify("A")).ok).toBe(false);
     expect(upsertQueued).not.toHaveBeenCalled();
+  });
+
+  it("지정 없는 활성 member 도 검증을 요청할 수 있다", async () => {
+    vi.mocked(getCurrentOperator).mockResolvedValue(
+      me({ permission: "member", status: "active", allowedMenus: [] }),
+    );
+    vi.mocked(getSubmission).mockResolvedValue(null);
+    vi.mocked(getItemMeta).mockResolvedValue(
+      meta("E1", `${DOCS}/진행 중`) as never,
+    );
+    expect(await requestVerify("A")).toEqual({ ok: true });
+    expect(upsertQueued).toHaveBeenCalled();
   });
 
   it("통과한 파일도 다시 검증할 수 있다(파일이 바뀌었을 때)", async () => {
