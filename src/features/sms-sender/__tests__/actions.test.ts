@@ -16,6 +16,7 @@ const op = (over: Record<string, unknown>) =>
     id: "o1",
     name: "[담당자]",
     permission: "member",
+    status: "active",
     allowedMenus: [],
     ...over,
   }) as never;
@@ -24,9 +25,9 @@ const REFUSAL = "권한 없음 — 내부관리자 메뉴를 볼 수 없습니�
 describe("refreshSmsSenderCache", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("지정 안 된 member 는 거절, 캐시 유지", async () => {
+  it("지정 안 된 viewer 는 거절, 캐시 유지", async () => {
     vi.mocked(getCurrentOperator).mockResolvedValue(
-      op({ allowedMenus: ["services"] }),
+      op({ permission: "viewer", allowedMenus: ["services"] }),
     );
     expect(await refreshSmsSenderCache()).toEqual({
       ok: false,
@@ -45,9 +46,9 @@ describe("refreshSmsSenderCache", () => {
     expect(__resetSmsSenderCache).not.toHaveBeenCalled();
   });
 
-  it("지정된 member 는 캐시를 비우고 경로를 다시 그린다", async () => {
+  it("지정 없는 활성 member 는 캐시를 비우고 경로를 다시 그린다", async () => {
     vi.mocked(getCurrentOperator).mockResolvedValue(
-      op({ allowedMenus: ["internal-admin"] }),
+      op({ allowedMenus: [], status: "active" }),
     );
     expect(await refreshSmsSenderCache()).toEqual({ ok: true });
     expect(__resetSmsSenderCache).toHaveBeenCalledTimes(1);

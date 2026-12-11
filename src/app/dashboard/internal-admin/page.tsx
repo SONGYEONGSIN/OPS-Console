@@ -45,9 +45,9 @@ import { SubmitTab } from "./_components/SubmitTab";
  * 이고, 탭이 하나이던 때의 `?tab=<뷰>` 도 같은 뷰로 푼다(`resolveView`) — 북마크와
  * 이미 보낸 링크가 있다. 탭 이름은 `tabs.ts` 한 곳에만 있다.
  *
- * **가드가 라우트 하나로 모인다.** `internal-admin` 은 `DESIGNATED_ONLY_MENU_SLUGS`
- * 에 있어 `canViewMenu` 가 'admin 이거나 지정된 운영자' 를 판정하고, `requireMenu`
- * 가 그 판정을 쓴다. 페이지가 `permission` 을 따로 보면 판정이 두 벌이 되어, 한쪽만
+ * **가드가 라우트 하나로 모인다.** `internal-admin` 은 `NO_VIEWER_MENU_SLUGS`
+ * 에 있어 `canViewMenu` 가 'admin·member, viewer 는 지정됐을 때만' 을 판정하고,
+ * `requireMenu` 가 그 판정을 쓴다. 페이지가 `permission` 을 따로 보면 판정이 두 벌이 되어, 한쪽만
  * 바뀌는 날 메뉴는 숨었는데 주소로는 열리거나 그 반대가 된다.
  *
  * **전체가 기본이다**(다른 목록과 반대, 사용자 지시 2026-11-05 — 내 대학은

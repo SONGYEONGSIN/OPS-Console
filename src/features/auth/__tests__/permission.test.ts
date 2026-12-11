@@ -149,23 +149,59 @@ describe("canViewMenu", () => {
   });
 });
 
-describe("canViewMenu — 지정자 전용(internal-admin)", () => {
-  const withMenus = (menus: string[]) => ({ ...ME_MEMBER, allowedMenus: menus });
+describe("canViewMenu — viewer 제외 메뉴(internal-admin)", () => {
+  const withMenus = (menus: string[]) => ({
+    ...ME_MEMBER,
+    status: "active",
+    allowedMenus: menus,
+  });
+  const asViewer = (menus: string[]) => ({
+    ...withMenus(menus),
+    permission: "viewer" as const,
+  });
   it("admin 은 allowedMenus 가 비어도 true", () => {
     expect(canViewMenu("internal-admin", ME_ADMIN)).toBe(true);
   });
-  it("member 는 slug 가 없으면 false", () => {
-    expect(canViewMenu("internal-admin", withMenus([]))).toBe(false);
-    expect(canViewMenu("internal-admin", ME_MEMBER)).toBe(false);
-  });
-  it("member·viewer 는 slug 가 있으면 true", () => {
+  it("활성 member 는 slug 가 없어도 true", () => {
+    expect(canViewMenu("internal-admin", withMenus([]))).toBe(true);
     expect(canViewMenu("internal-admin", withMenus(["internal-admin"]))).toBe(true);
+  });
+  it("정지·비활성 member 는 false", () => {
+    expect(
+      canViewMenu("internal-admin", { ...withMenus([]), status: "suspended" }),
+    ).toBe(false);
+    expect(
+      canViewMenu("internal-admin", { ...withMenus([]), status: "inactive" }),
+    ).toBe(false);
+  });
+  it("status 가 없는 member 는 활성 아님으로 보고 false", () => {
+    expect(canViewMenu("internal-admin", ME_MEMBER)).toBe(false);
+    expect(
+      canViewMenu("internal-admin", { ...withMenus([]), status: null }),
+    ).toBe(false);
+  });
+  it("지정된 viewer 도 정지면 false", () => {
     expect(
       canViewMenu("internal-admin", {
-        ...withMenus(["internal-admin"]),
-        permission: "viewer" as const,
+        ...asViewer(["internal-admin"]),
+        status: "suspended",
       }),
+    ).toBe(false);
+  });
+  it("admin 은 상태와 무관하게 true", () => {
+    expect(
+      canViewMenu("internal-admin", { ...ME_ADMIN, status: "suspended" }),
     ).toBe(true);
+  });
+  it("viewer 는 slug 가 없으면 false, 지정되면 true", () => {
+    expect(canViewMenu("internal-admin", asViewer([]))).toBe(false);
+    expect(canViewMenu("internal-admin", asViewer(["services"]))).toBe(false);
+    expect(canViewMenu("internal-admin", asViewer(["internal-admin"]))).toBe(true);
+  });
+  it("permission null 은 지정되지 않으면 false", () => {
+    expect(
+      canViewMenu("internal-admin", { ...withMenus([]), permission: null }),
+    ).toBe(false);
   });
   it("집합 밖 메뉴는 allowedMenus 와 무관", () => {
     expect(canViewMenu("services", withMenus([]))).toBe(true);
@@ -309,7 +345,7 @@ describe("canEditOperators", () => {
   });
 });
 
-describe("filterSidebarSections — 지정자 전용", () => {
+describe("filterSidebarSections — viewer 제외 메뉴", () => {
   const sections: SbSection[] = [
     {
       title: "그룹",
@@ -318,13 +354,25 @@ describe("filterSidebarSections — 지정자 전용", () => {
       ],
     },
   ];
-  it("지정되지 않은 member → 항목 제거", () => {
-    const result = filterSidebarSections(sections, ME_MEMBER);
-    expect(result[0].entries).toHaveLength(0);
-  });
-  it("지정된 member → 유지", () => {
+  it("활성 member → 지정 없이도 유지", () => {
     const result = filterSidebarSections(sections, {
       ...ME_MEMBER,
+      status: "active",
+    });
+    expect(result[0].entries).toHaveLength(1);
+  });
+  it("지정되지 않은 viewer → 항목 제거", () => {
+    const result = filterSidebarSections(sections, {
+      ...ME_MEMBER,
+      permission: "viewer",
+    });
+    expect(result[0].entries).toHaveLength(0);
+  });
+  it("지정된 viewer → 유지", () => {
+    const result = filterSidebarSections(sections, {
+      ...ME_MEMBER,
+      status: "active",
+      permission: "viewer",
       allowedMenus: ["internal-admin"],
     });
     expect(result[0].entries).toHaveLength(1);

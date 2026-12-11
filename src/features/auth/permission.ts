@@ -5,7 +5,7 @@ import type { OperatorPermission } from "@/features/operators/schemas";
 import type { SbEntry, SbItem, SbSection } from "@/app/dashboard/_data";
 import {
   ADMIN_ONLY_MENU_SLUGS,
-  DESIGNATED_ONLY_MENU_SLUGS,
+  NO_VIEWER_MENU_SLUGS,
 } from "@/app/dashboard/_data/sidebar-helpers";
 
 /**
@@ -39,7 +39,9 @@ export function canEditOperators(
  * - 비로그인(null) → false
  * - admin → 항상 true (bypass)
  * - admin 전용 메뉴(ADMIN_ONLY_MENU_SLUGS) → false
- * - 지정자 전용 메뉴(DESIGNATED_ONLY_MENU_SLUGS) → `operator.allowedMenus` 에 slug 가 있어야 true
+ * - viewer 제외 메뉴(NO_VIEWER_MENU_SLUGS) → 활성(status "active")이 아니면 false,
+ *   활성이면 member 는 true, 그 밖(viewer·null)은 `operator.allowedMenus` 에 slug 가
+ *   있어야 true
  * - 그 외 → true (정책: deny 외 전체 허용, allowedMenus 는 보지 않는다)
  */
 export function canViewMenu(
@@ -49,8 +51,11 @@ export function canViewMenu(
   if (!operator) return false;
   if (operator.permission === "admin") return true;
   if (ADMIN_ONLY_MENU_SLUGS.has(slug)) return false;
-  if (DESIGNATED_ONLY_MENU_SLUGS.has(slug)) {
-    return operator.allowedMenus.includes(slug);
+  if (NO_VIEWER_MENU_SLUGS.has(slug)) {
+    if (operator.status !== "active") return false;
+    return (
+      operator.permission === "member" || operator.allowedMenus.includes(slug)
+    );
   }
   return true;
 }

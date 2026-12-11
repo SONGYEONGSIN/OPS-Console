@@ -99,6 +99,7 @@ export function recipientWarning(
     team: null,
     permission: op.permission,
     allowedMenus: op.allowed_menus,
+    status: op.status,
   });
   return canView ? null : "no-menu";
 }
