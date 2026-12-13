@@ -132,6 +132,8 @@ export const ADMIN_ONLY_MENU_SLUGS = new Set([
   "tools",
   // 주간업무보고 새 화면 — 다듬는 동안 관리자만 본다(2026-11-25).
   "ops-weekly-v2",
+  // 주간업무보고 대시보드 — 다듬는 동안 관리자만 본다(2026-12-02).
+  "ops-weekly-v3",
 ]);
 
 /**

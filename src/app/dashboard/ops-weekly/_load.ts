@@ -10,6 +10,11 @@ import {
 } from "@/features/ops-weekly/auto-queries";
 import { normEmail } from "@/features/ops-weekly/email";
 import {
+  pendingNames,
+  teamProgress,
+  type TeamProgress,
+} from "@/features/ops-weekly/dashboard";
+import {
   OVERVIEW_WEEKS,
   buildWeekOverview,
   type WeekOverviewRow,
@@ -115,6 +120,10 @@ export type OpsWeeklyView =
       detail: ReportDetail | null;
       kpis: WeeklyKpis | null;
       submittedCount: number;
+      /** 대시보드 — 팀별 제출 수. 숫자만이라 작성자에게도 내린다 */
+      teamProgress: TeamProgress[];
+      /** 대시보드 — 미제출자 이름. 남의 보고서를 볼 권한(statusAccess)이 있을 때만, 아니면 null */
+      pendingNames: string[] | null;
       prevOpen: boolean;
       /** 제출했지만 [최종 보고] 전 — 자동 항목이 아직 살아 있는 값이다 */
       freezeNotice: boolean;
@@ -530,6 +539,9 @@ export async function loadOpsWeeklyPage(
     detail: data?.detail ?? null,
     kpis: data?.kpis ?? null,
     ...flags,
+    teamProgress: teamProgress(writers, reports),
+    pendingNames:
+      access.statusAccess !== null ? pendingNames(writers, reports) : null,
     prevOpen:
       weekStart === cal &&
       (await getWeek(shiftWeek(cal, -1)))?.status === "open",
