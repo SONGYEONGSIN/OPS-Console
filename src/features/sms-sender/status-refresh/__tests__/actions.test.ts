@@ -14,6 +14,7 @@ const op = (over: Record<string, unknown>) =>
   ({
     email: "op-a",
     permission: "member",
+    status: "active",
     allowedMenus: ["internal-admin"],
     ...over,
   }) as never;
@@ -31,7 +32,7 @@ describe("requestStatusRefresh", () => {
 
   it("메뉴 권한이 없으면 거절, 적재 안 함", async () => {
     vi.mocked(getCurrentOperator).mockResolvedValue(
-      op({ email: "mgr-x", allowedMenus: ["services"] }),
+      op({ email: "mgr-x", permission: "viewer", allowedMenus: ["services"] }),
     );
     const r = await requestStatusRefresh();
     expect(r.ok).toBe(false);

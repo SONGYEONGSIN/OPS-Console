@@ -140,7 +140,7 @@ E2E 운영 메모:
 
 ## 내부관리자 학교 제출서류 발송
 
-`/dashboard/internal-admin?tab=sms&view=submit` — 학교별 통합 PDF 를 검증하고 세종에 메일로 낸다. **검증을 통과한 파일만 보낸다.**
+`/dashboard/internal-admin?tab=sms&view=submit` — 학교별 통합 PDF 를 검증하고 세종에 메일로 낸다. **검증을 통과한 파일만 보낸다.** 메뉴는 admin 과 **활성** member 가 보고, viewer 는 `allowed_menus` 에 지정됐을 때만 본다(`NO_VIEWER_MENU_SLUGS`, 2026-12-11 사용자 지시) — [현황 최신화]는 그보다 좁아 admin·SMS 담당 매니저만 누른다(누를 때마다 Moa 인증 문자가 간다).
 
 목록은 `03. 학교별 제출 서류` 아래 PDF 중 `완료/제출완료` 밖에 있는 것이다(최상위·진행 중). `완료/검토완료` 는 이 기능이 통과시켜 옮긴 파일(DB 행 있음)만 보이고, 사람이 예전에 검토해 둔 파일은 뺀다(2026-12-11 사용자 지시) — 통째로 빼면 통과한 파일을 보낼 길이 없다. 현황 xlsm 을 안 읽어서 현황 파일이 깨져도 이 목록은 열린다.
 
@@ -245,7 +245,7 @@ E2E 운영 메모:
 
 **그림은 비공개 버킷이다.** DB 엔 `<img data-ops-path>` 경로만 저장하고 화면에 낼 때 `signProjectEntries` 로 1시간 서명 URL 을 채운다. 두 방향 모두 `note-images.ts` 한 곳을 거친다.
 
-**받는 사람 `no-menu` 경고는 `canViewMenu` 를 거친다.** 주간보고가 admin 전용·지정자 전용이 아닌 지금 정책에서는 나지 않는다. 정책이 바뀌는 날을 위한 경고다.
+**받는 사람 `no-menu` 경고는 `canViewMenu` 를 거친다.** 주간보고가 admin 전용·viewer 제외 메뉴가 아닌 지금 정책에서는 나지 않는다. 정책이 바뀌는 날을 위한 경고다.
 
 **순번표 교체는 SQL 함수 `ops_weekly_replace_rotation`** 이 한다(PostgREST safeupdate 가 WHERE 없는 delete 를 거부하므로 `where true`, 한 트랜잭션). 이미 열린 주의 당번은 안 바뀐다.
 

@@ -66,7 +66,7 @@ describe("requireMenu", () => {
     expect(mockRedirect).toHaveBeenCalledWith("/dashboard");
   });
 
-  it("지정자 전용 메뉴는 slug 없는 member 를 /dashboard 로 돌려보낸다", async () => {
+  it("viewer 제외 메뉴는 slug 없는 member 도 통과시킨다", async () => {
     mockGetCurrentOperator.mockResolvedValue({
       email: "m@x.com",
       displayName: "m",
@@ -74,6 +74,22 @@ describe("requireMenu", () => {
       team: "운영1팀",
       operator: null,
       permission: "member",
+      status: "active",
+      allowedMenus: ["services"],
+    });
+    const me = await requireMenu("internal-admin");
+    expect(me.permission).toBe("member");
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
+  it("viewer 제외 메뉴는 slug 없는 viewer 를 /dashboard 로 돌려보낸다", async () => {
+    mockGetCurrentOperator.mockResolvedValue({
+      email: "v@x.com",
+      displayName: "v",
+      role: "매니저",
+      team: "영업팀",
+      operator: null,
+      permission: "viewer",
       allowedMenus: ["services"],
     });
     await expect(requireMenu("internal-admin")).rejects.toThrow("REDIRECT_CALLED");

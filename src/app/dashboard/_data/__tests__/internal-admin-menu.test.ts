@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { sidebarSections } from "../../_data";
 import {
   ADMIN_ONLY_MENU_SLUGS,
-  DESIGNATED_ONLY_MENU_SLUGS,
+  NO_VIEWER_MENU_SLUGS,
   getDefaultMemberMenus,
 } from "../sidebar-helpers";
 import { PAGE_META } from "../page-meta-config";
@@ -15,7 +15,7 @@ const code = (p: string) =>
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/(^|[^:])--.*$/gm, "$1");
 
-describe("내부관리자 메뉴 — 지정자 전용", () => {
+describe("내부관리자 메뉴 — viewer 제외", () => {
   it("사이드바 프로젝트 그룹에 있다", () => {
     const group = sidebarSections
       .flatMap((s) => s.entries)
@@ -25,14 +25,14 @@ describe("내부관리자 메뉴 — 지정자 전용", () => {
     expect(slugs).toContain("internal-admin");
   });
 
-  it("지정자 전용이고 admin 전용이 아니다", () => {
-    expect(DESIGNATED_ONLY_MENU_SLUGS.has("internal-admin")).toBe(true);
+  it("viewer 제외 메뉴이고 admin 전용이 아니다", () => {
+    expect(NO_VIEWER_MENU_SLUGS.has("internal-admin")).toBe(true);
     expect(ADMIN_ONLY_MENU_SLUGS.has("internal-admin")).toBe(false);
   });
 
   it("두 집합은 겹치지 않는다", () => {
     expect(
-      [...DESIGNATED_ONLY_MENU_SLUGS].filter((s) => ADMIN_ONLY_MENU_SLUGS.has(s)),
+      [...NO_VIEWER_MENU_SLUGS].filter((s) => ADMIN_ONLY_MENU_SLUGS.has(s)),
     ).toEqual([]);
   });
 

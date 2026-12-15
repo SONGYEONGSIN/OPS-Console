@@ -23,6 +23,12 @@ export type CurrentOperator = {
   permission: OperatorPermission | null;
   /** 사이드바 메뉴 접근 권한 (slug 배열). admin은 빈 배열로 두고 bypass. */
   allowedMenus: string[];
+  /**
+   * operators.status (active/inactive/suspended). getCurrentOperator 는 늘 채운다
+   * (행이 없으면 null). 없으면 활성 아님으로 본다 — 선택 필드인 이유는 이 모양의
+   * 테스트 fixture 가 많아서다.
+   */
+  status?: string | null;
 };
 
 export async function getCurrentOperator(): Promise<CurrentOperator | null> {
@@ -38,7 +44,7 @@ export async function getCurrentOperator(): Promise<CurrentOperator | null> {
   // 매칭 안 되는 이메일(dev/admin)은 row 없음 → null/빈 배열.
   const { data: dbRow } = await supabase
     .from("operators")
-    .select("permission, allowed_menus")
+    .select("permission, allowed_menus, status")
     .eq("email", user.email)
     .maybeSingle();
   const parsed = operatorPermissionSchema.safeParse(dbRow?.permission);
@@ -58,5 +64,6 @@ export async function getCurrentOperator(): Promise<CurrentOperator | null> {
     team: operator?.team ?? null,
     permission,
     allowedMenus,
+    status: typeof dbRow?.status === "string" ? dbRow.status : null,
   };
 }
