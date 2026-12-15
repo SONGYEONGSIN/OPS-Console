@@ -34,7 +34,7 @@ export const BRAND_HEADER =
 export const COMPANY_LINE = "(주)진학어플라이 대표이사";
 /** 주소·홈페이지 줄 (고정). 전화/이메일 줄은 작성자 이메일을 넣어 동적 생성. */
 export const ADDRESS_LINE =
-  "주 소 (우)03175 서울시 종로구 경복궁길 34 진학기획빌딩 ㅣ 홈페이지 www.jinhakapply.com";
+  "주 소 (우)03175 서울시 종로구 경희궁길 34 진학기획빌딩 ㅣ 홈페이지 www.jinhakapply.com";
 export const CLOSING =
   "이번 오류로 업무에 불편을 드린 점 거듭 사과드립니다. 향후 이러한 문제가 다시 발생하지 않도록 하겠습니다.";
 

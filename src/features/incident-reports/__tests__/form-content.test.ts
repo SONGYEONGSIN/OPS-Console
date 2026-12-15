@@ -4,6 +4,7 @@ import {
   jeonkyeolDate,
   bodyLines,
   APPROVAL_LABELS,
+  ADDRESS_LINE,
   type FormSource,
 } from "../form-content";
 import { defaultApology } from "../apology";
@@ -73,6 +74,13 @@ describe("jeonkyeolDate", () => {
   });
   it("숫자 그룹이 3개 미만이면 빈 문자열을 반환한다", () => {
     expect(jeonkyeolDate("2026")).toBe("");
+  });
+});
+
+describe("ADDRESS_LINE", () => {
+  it("회사 주소 도로명은 경희궁길 34 다(견적서·메일 서명과 같다)", () => {
+    expect(ADDRESS_LINE).toContain("경희궁길 34");
+    expect(ADDRESS_LINE).not.toContain("경복궁길");
   });
 });
 
