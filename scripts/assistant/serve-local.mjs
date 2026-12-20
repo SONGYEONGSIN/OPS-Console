@@ -63,6 +63,7 @@ const ALLOWED = [
   "mcp__ops__report_gap",
   "mcp__ops__search_ops",
   "mcp__ops__fetch_ops",
+  "mcp__ops__list_incidents",
   // 볼트 쓰기는 이 도구로만 연다. Write·Edit는 아래 DISALLOWED에 그대로 둔다 —
   // 범용 쓰기를 열면 문서 한 줄이 이 PC의 파일 시스템을 여는 경로가 된다.
   "mcp__ops__propose_doc",
@@ -343,6 +344,49 @@ const opsTools = createSdkMcpServer({
         return {
           content: [{ type: "text", text: JSON.stringify(body.sources) }],
         };
+      },
+    ),
+    tool(
+      "list_incidents",
+      "사고 내역을 칸 값(발생 기간·학년도·대학·등급·상태)으로 거르고 해당 건을 **전부** 준다. '12월 사고', '올해 높음 등급 몇 건'처럼 기간·건수를 묻는 질문은 search_ops(글자 검색, 3건에서 자름) 대신 이걸 쓴다. 조건은 하나 이상 필요하다. 응답의 undatedCount 는 기간으로 걸렀을 때 발생일을 안 적어 빠진 사고 수다.",
+      {
+        from: z.string().optional().describe("발생일 시작 YYYY-MM-DD"),
+        to: z.string().optional().describe("발생일 끝 YYYY-MM-DD (그날 포함)"),
+        year: z
+          .number()
+          .int()
+          .optional()
+          .describe("학년도. 2026년 12월 발생 건은 2027학년도"),
+        university: z.string().optional().describe("대학명 일부(부분 일치)"),
+        severity: z.enum(["심각", "높음", "보통", "낮음"]).optional(),
+        status: z.enum(["미처리", "처리중", "처리완료", "보류"]).optional(),
+      },
+      async (args) => {
+        // 요청자를 서버가 확인한다 — 사고를 못 보는 권한은 403이다.
+        if (!current.operator_email) {
+          return {
+            content: [{ type: "text", text: "요청자 정보가 없어 조회할 수 없습니다." }],
+            isError: true,
+          };
+        }
+        const qs = new URLSearchParams({ as: current.operator_email });
+        for (const [k, v] of Object.entries(args)) {
+          if (v !== undefined && v !== null && v !== "") qs.set(k, String(v));
+        }
+        const res = await fetchWithTimeout(
+          `${BASE}/api/assistant/tools/incidents?${qs}`,
+          { headers },
+        );
+        const body = await res.json();
+        if (!res.ok || !body.ok) {
+          return {
+            content: [
+              { type: "text", text: `조회 실패: ${body.error ?? res.status}` },
+            ],
+            isError: true,
+          };
+        }
+        return { content: [{ type: "text", text: JSON.stringify(body) }] };
       },
     ),
     tool(

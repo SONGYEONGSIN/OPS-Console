@@ -120,6 +120,16 @@ describe("buildVaultPrompt", () => {
     expect(p).toMatch(/표가 많은 파일/);
   });
 
+  it("사고를 기간·건수로 물으면 list_incidents 로 전부 세라고 지시한다 — 검색은 3건에서 자른다", () => {
+    const p = buildVaultPrompt({
+      question: "x",
+      pageContext: null,
+      today: "2026-12-20 (일)",
+    });
+    expect(p).toMatch(/list_incidents/);
+    expect(p).toMatch(/undatedCount/);
+  });
+
   it("휴가는 일정과 백업요청을 합쳐 보라고 지시한다 — 절반이 일정에 없다", () => {
     const p = buildVaultPrompt({
       question: "x",

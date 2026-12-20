@@ -367,6 +367,7 @@ Moa 자동화(마감 스크랩·경쟁률 점검·정산 탐색·현황 최신�
 - **폴러**: `scripts/assistant/serve-local.mjs` — 상주(2초 폴링). 셋업·문제해결은 `docs/assistant-poller-setup.md`
 - **판단은 전부 서버에** — 프롬프트 조립·근거 추출이 `features/assistant/claude-prompt.ts`에 있어 프롬프트를 고칠 때 회사 PC를 안 만진다
 - **도구**: `/api/assistant/tools/*` (CRON_SECRET). 현재 일정 조회 1개. 볼트에 없는 운영 데이터는 문서가 아니라 도구로 답한다
+- **사고 목록 도구 `list_incidents`**(`/api/assistant/tools/incidents`): 발생 기간·학년도·대학·등급·상태로 거르고 **해당 건 전부**를 준다. `search_ops` 는 글자 검색이라 발생일자를 안 보고 도메인당 3건에서 잘라서 "12월 사고"에 4건 중 1건만 답했다(2026-12-20). 기간으로 거르면 `undatedCount`(발생일 미기재)를 **그 기간에 걸린 학년도 안에서만** 센다 — 미기재 17건이 전부 2025학년도 임포트분이라 전체를 세면 엉뚱한 경고가 된다. 도구 정의는 폴러(`serve-local.mjs`)에 있어 **회사 PC 폴러를 최신으로 받아 재시작해야** 쓰인다
 - **격리 필수**: `strictMcpConfig`+`mcpServers`+`settingSources:[]` 없이는 그 PC의 MCP(메일·Teams·노션)에 에이전트가 닿는다. 볼트는 전원이 쓰는 파일이라 문서 한 줄이 그 경로를 연다
 
 ## 운영 자동 기록 (worklog)
