@@ -529,7 +529,7 @@ describe("페이지 점검(링크 404) 메시지", () => {
       linkErrors: [linkError(1, "가천대학교", "허승철")],
     });
     expect(html).toContain("페이지 점검");
-    expect(html).not.toContain("세팅 점검");
+    expect(html).not.toContain("스케줄 점검");
   });
 
   it("공통 안내 문구는 페이지 점검에도 붙는다", () => {
@@ -710,7 +710,7 @@ describe("buildAdminRatioAuditHtml — 실행 조건 줄", () => {
       sentCount: 0,
       failed: [],
     });
-    const head = html.indexOf("경쟁률 세팅 점검 — 순회");
+    const head = html.indexOf("경쟁률 스케줄 점검 — 순회");
     const cond = html.indexOf(`<p>${LINE}</p>`);
     expect(head).toBeGreaterThanOrEqual(0);
     expect(cond).toBeGreaterThan(head);
