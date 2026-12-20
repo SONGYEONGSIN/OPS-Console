@@ -167,7 +167,7 @@ function judgeFailedBlock(input: RatioAuditIngest, failedCount: number): string 
 }
 
 const BRAND_PREFIX = "<b>[운영부 상황실]</b>";
-const SCHEDULE_TITLE = `${BRAND_PREFIX} 경쟁률 세팅 점검`;
+const SCHEDULE_TITLE = `${BRAND_PREFIX} 경쟁률 스케줄 점검`;
 const PAGE_TITLE = `${BRAND_PREFIX} 경쟁률 페이지 점검`;
 
 /**

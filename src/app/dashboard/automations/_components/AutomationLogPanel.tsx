@@ -432,7 +432,7 @@ function RatioAuditList({ entries }: { entries: RatioAuditEntry[] }) {
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-ink">{fmtTime(e.ranAt)}</span>
             <span className="text-2xs text-muted">
-              {e.kind === "page" ? "페이지 점검" : "세팅 점검"}
+              {e.kind === "page" ? "페이지 점검" : "스케줄 점검"}
             </span>
           </div>
           <DefList
