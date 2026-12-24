@@ -40,6 +40,8 @@ export type SendGraphMailArgs = {
   text?: string;
   /** 파일 첨부 (선택). Graph sendMail 본 호출은 합산 4MB 한도 */
   attachments?: GraphMailAttachment[];
+  /** 발신자 '보낸 편지함'에 남길지 (기본 true). 자동화 보고처럼 본인에게 보내는 메일은 false */
+  saveToSentItems?: boolean;
 };
 
 /**
@@ -47,7 +49,7 @@ export type SendGraphMailArgs = {
  *
  * - client_credentials 토큰 (`getGraphToken`) 재활용
  * - `/users/{senderUserId}/sendMail` POST
- * - saveToSentItems: true (발신자 'Sent Items' 폴더 저장)
+ * - saveToSentItems: 기본 true (발신자 'Sent Items' 폴더 저장), false 면 남기지 않는다
  *
  * 호출자는 ok / error 분기로 처리. 401(권한)/429(rate)는 표준 에러 키로 반환.
  */
@@ -64,6 +66,7 @@ export async function sendGraphMail(
     html,
     text,
     attachments,
+    saveToSentItems = true,
   } = args;
 
   let token: string;
@@ -137,7 +140,7 @@ export async function sendGraphMail(
 
   const payload = {
     message,
-    saveToSentItems: true,
+    saveToSentItems,
   };
 
   let res: Response;

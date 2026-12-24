@@ -17,7 +17,7 @@
       1. GET  /api/team-briefing/draft   — 서버가 주간 데이터 집계 반환 (CRON_SECRET)
       2. claude -p                        — 캐치 제목 + 섹션별 스토리 (실패 시 수치 요약 폴백)
       3. POST /api/team-briefing/stage    — team_briefings에 status='draft' 저장
-                                          + 본인 Teams 채팅으로 미리보기 링크 알림
+                                          + 본인 메일로 미리보기 링크 알림
 
   (사람이 링크로 내용 확인)
 
@@ -29,28 +29,12 @@
 - `CRON_SECRET` — 기존 자동화 공유 시크릿
 - `OPS_CONSOLE_BASE_URL` — 프로덕션 베이스 URL (예: https://ops-console.example.com)
 - `CLAUDE_BIN` (선택) — claude CLI 경로 override
-- `TEAMS_BRIEFING_DRAFT_CHAT_ID` (선택) — 초안 준비 알림을 받을 **본인 Teams 채팅 ID**.
-  미설정이면 초안은 정상 저장되고 알림만 생략되며, 실행 로그에 "본인 Teams 알림 미설정"이 남는다.
 
-### 초안 알림 채팅 ID 얻는 법 (1회)
+### 초안 알림
 
-**"나와의 채팅"(Notes to self)을 쓸 경우 값은 `48:notes` 고정이다.**
-
-```
-TEAMS_BRIEFING_DRAFT_CHAT_ID=48:notes
-```
-
-`48:notes`는 Graph `GET /me/chats` **목록에는 나오지 않지만**
-`POST /chats/48%3Anotes/messages`는 정상 동작한다 (2026-07-31 실측 201).
-목록에 없다고 잘못된 값으로 판단하지 말 것.
-
-다른 채팅(1:1·그룹)을 쓰려면 Teams에서 채팅 상단 `⋯` → **채팅 링크 복사** 후
-URL에서 `19:`로 시작해 `@thread.v2` 또는 `@unq.gbl.spaces`로 끝나는 구간을 쓴다
-(`%3A`→`:`, `%40`→`@` 로 디코딩). 목록 확인은 `listMyChats(operatorEmail)` 헬퍼
-(`src/lib/microsoft/teams.ts`) 참조 — 위임 토큰이 필요해 앱 컨텍스트에서만 동작한다.
-
-`.env.local`과 **Vercel 환경변수(Production)** 양쪽에 등록한다. 실제 알림 발송은
-서버(`/api/team-briefing/stage`)에서 일어나므로 **Vercel 쪽이 실제 동작을 좌우한다.**
+초안 준비 알림은 설정 없이 **본인 메일**로 간다 — 자동화 보고 메일(`sendReportMail`)이라
+보내는 사람 = 받는 사람 = `reportSender()` 다. 발송은 서버(`/api/team-briefing/stage`)에서 일어나고,
+알림이 실패해도 초안은 그대로 저장되며 실행 기록 끝에 그 사정(DRY RUN·실패 사유)이 남는다.
 
 ## Windows 작업 스케줄러 등록 (회사 PC, 1회)
 

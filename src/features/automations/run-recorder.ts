@@ -2,8 +2,8 @@ import "server-only";
 import { getJob } from "./registry";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAutomationRunLog } from "./run-logs";
-import { shouldNotifyFailure, renderFailureHtml } from "./failure-notify";
-import { sendAutomationReport } from "./report-send";
+import { shouldNotifyFailure, renderFailureMail } from "./failure-notify";
+import { sendReportMail } from "./report-send";
 
 /** 자동화 1회 실행의 결과(실행/스킵/실패 공통). */
 export type RunOutcome = {
@@ -63,5 +63,5 @@ async function notifyIfFirstFailure(jobId: string): Promise<void> {
   const recent = await getAutomationRunLog(jobId);
   if (!shouldNotifyFailure(recent)) return;
   const label = getJob(jobId)?.label ?? jobId;
-  await sendAutomationReport(renderFailureHtml(label, recent[0]));
+  await sendReportMail(renderFailureMail(label, recent[0], new Date()));
 }

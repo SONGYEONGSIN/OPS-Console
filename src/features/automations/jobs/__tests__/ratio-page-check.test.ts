@@ -14,7 +14,7 @@ describe("runRatioPageCheck", () => {
     const r = await runRatioPageCheck();
     expect(r).toEqual({
       ok: false,
-      // 일부러 안 돈 것 — 실패로 기록되면 Teams 알림이 나가고 이후 진짜 실패 알림이 억제된다.
+      // 일부러 안 돈 것 — 실패로 기록되면 실패 알림 메일이 나가고 이후 진짜 실패 알림이 억제된다.
       skipped: true,
       message: RATIO_RUN_NEEDS_CONDITIONS,
     });

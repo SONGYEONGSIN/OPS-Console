@@ -121,6 +121,24 @@ describe("sendGraphMail", () => {
     expect(body.saveToSentItems).toBe(true);
   });
 
+  it("saveToSentItems:false 면 보낸편지함에 남기지 않는다 — payload 도 false", async () => {
+    const fetchMock = mockTokenAndSend({ sendStatus: 202, messageId: "m" });
+
+    await sendGraphMail({
+      senderUserId: "sender@org.com",
+      toEmail: "sender@org.com",
+      subject: "제목",
+      html: "<p>본문</p>",
+      saveToSentItems: false,
+    });
+
+    const sendCall = fetchMock.mock.calls.find((c) =>
+      String(c[0]).includes("graph.microsoft.com"),
+    );
+    const body = JSON.parse(String((sendCall![1] as RequestInit).body));
+    expect(body.saveToSentItems).toBe(false);
+  });
+
   it("본문이 cid:opslogo 참조 시 inline 로고 첨부 자동 주입", async () => {
     const fetchMock = mockTokenAndSend({ sendStatus: 202, messageId: "m" });
 

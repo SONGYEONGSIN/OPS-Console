@@ -1,11 +1,11 @@
 import "server-only";
 import { getAutomationStatuses } from "../queries";
 import { getAutomationRunLog } from "../run-logs";
-import { buildDigest, renderDigestHtml, isSameKstDay } from "../digest";
-import { renderPollerSection } from "../digest-pollers";
+import { buildDigest, renderDigestMail, isSameKstDay } from "../digest";
+import type { PollerLine } from "../digest-pollers";
 import { loadPollerStatuses } from "@/features/system-status/queries";
 import type { DigestInput } from "../digest";
-import { sendAutomationReport } from "../report-send";
+import { sendReportMail } from "../report-send";
 import type { AutomationRunResult } from "../types";
 
 /**
@@ -50,19 +50,17 @@ export async function runAutomationDigest(): Promise<AutomationRunResult> {
   //
   // 실패해도 보고는 보낸다. 폴러 상태를 못 읽었다고 자동화 보고까지 막으면
   // 더 큰 것을 놓친다.
-  let pollerHtml = "";
+  let pollerLines: PollerLine[] | null = null;
   let pollerSummary = "";
   try {
     const pollers = await loadPollerStatuses(now);
-    pollerHtml = renderPollerSection(
-      pollers.map((p) => ({
-        id: p.id,
-        label: p.label,
-        verdict: p.verdict,
-        detail: p.detail,
-        hint: p.hint,
-      })),
-    );
+    pollerLines = pollers.map((p) => ({
+      id: p.id,
+      label: p.label,
+      verdict: p.verdict,
+      detail: p.detail,
+      hint: p.hint,
+    }));
     const down = pollers.filter((p) => p.verdict === "stopped").length;
     pollerSummary = ` · 폴러 멈춤 ${down}`;
   } catch (e) {
@@ -72,9 +70,7 @@ export async function runAutomationDigest(): Promise<AutomationRunResult> {
 
   const summary = `잡 ${states.length} · 실패 ${failed} · 미실행 ${stale}${pollerSummary}`;
 
-  const send = await sendAutomationReport(
-    renderDigestHtml(states, now) + pollerHtml,
-  );
+  const send = await sendReportMail(renderDigestMail(states, now, pollerLines));
   if (send.dryRun)
     return { ok: true, message: `${summary} (DRY RUN — 미발송)` };
   if (!send.sent)

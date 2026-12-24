@@ -5,14 +5,18 @@ import {
   ensureOneOnOneChat,
   sendTeamsChatMessage,
 } from "@/lib/microsoft/teams";
+import {
+  sendReportMail,
+  type ReportSendResult,
+} from "@/features/automations/report-send";
 import type {
   RatioAuditIngest,
   RatioFinding,
   RatioLinkError,
 } from "./schemas";
 import { isExcluded, loadRatioAuditExceptions } from "./exceptions";
+import { adminRatioAuditMail, type AdminRatioAuditArgs } from "./admin-mail";
 import {
-  buildAdminRatioAuditHtml,
   buildOperatorPageCheckHtml,
   buildOperatorRatioAuditHtml,
   groupFindingsByOperator,
@@ -24,21 +28,17 @@ import {
  *
  * 그룹방 일괄 발송은 "내 건이 뭔지" 각자 찾아야 해서 아무도 안 고친다. 대신
  * 담당자에게 직접 보내되, 닿지 않은 것(담당 미상·발송 실패·링크오류·건너뜀)은
- * 관리자 채팅으로 모아 알린다 — 조용히 묻히는 경로를 만들지 않는다.
+ * 관리자 요약 메일로 모아 알린다 — 조용히 묻히는 경로를 만들지 않는다.
  *
- * 발신자는 팀 브리핑과 같은 계정(위임 토큰 보유 운영자)이다.
+ * 1:1 채팅 발신자는 팀 브리핑과 같은 계정(위임 토큰 보유 운영자)이다. 관리자 요약은
+ * 자동화 보고 메일(`sendReportMail` — 보내는 사람 = 받는 사람 = `reportSender()`)로 간다.
  */
 
 // 팀 브리핑과 동일 발신 계정 (team-briefing.ts BRIEFING_SENDER_DEFAULT).
 const SENDER_DEFAULT = "ys1114@jinhakapply.com";
-/**
- * 관리자 취합 기본 채널 = 발신자 본인 노트 채팅.
- *
- * `48:notes`는 Teams가 계정마다 갖는 고정 self 채팅 id다(팀 브리핑 초안 알림과 동일).
- * self 채팅은 Graph로 생성할 수 없어(2인 필수) 이 id를 쓴다. 기본값을 두는 이유는
- * env 하나 빠뜨렸다고 '담당 미상·발송 실패'가 아무 데도 안 남는 상황을 막기 위함이다.
- */
-const ADMIN_CHAT_DEFAULT = "48:notes";
+/** 관리자 요약을 DRY RUN 으로 안 보냈을 때 남기는 사정 — 응답의 notifyError 로 나간다. */
+const ADMIN_MAIL_DRY_RUN =
+  "AUTOMATION_REPORT_DRY_RUN — 관리자 요약 메일을 보내지 않았습니다";
 
 export type RatioDispatchResult = {
   /** 개인 채팅 발송에 성공한 운영자 수 */
@@ -48,6 +48,7 @@ export type RatioDispatchResult = {
   unassignedCount: number;
   /** 예외 등록으로 발송에서 제외한 건수 */
   excludedCount: number;
+  /** 관리자 요약 메일을 보냈는지 — 실패·DRY RUN 이면 false 이고 사정은 adminError */
   adminNotified: boolean;
   adminError?: string;
 };
@@ -80,6 +81,20 @@ async function operatorEmails(): Promise<Map<string, string>> {
 
 function reasonOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
+}
+
+/**
+ * 관리자 요약 렌더 + 발송 — 렌더가 던져도 결과로 돌려준다. 렌더가 보호 밖이면 렌더 오류 하나가
+ * 이미 끝난 개인 발송 결과(sent·failed)까지 묻는다(옛 Teams 발송도 렌더가 try 안이었다).
+ */
+async function sendAdminSummary(
+  args: AdminRatioAuditArgs,
+): Promise<ReportSendResult> {
+  try {
+    return await sendReportMail(adminRatioAuditMail(args, new Date()));
+  } catch (e) {
+    return { sent: false, error: reasonOf(e) };
+  }
 }
 
 export async function dispatchRatioAudit(
@@ -171,36 +186,22 @@ export async function dispatchRatioAudit(
   }
 
   const unassignedTotal = unassigned.length + unassignedLinks.length;
-  const adminChatId =
-    process.env.TEAMS_RATIO_AUDIT_ADMIN_CHAT_ID || ADMIN_CHAT_DEFAULT;
-  try {
-    await sendTeamsChatMessage({
-      operatorEmail: from,
-      chatId: adminChatId,
-      html: buildAdminRatioAuditHtml({
-        input,
-        unassigned,
-        unassignedLinks,
-        sentCount: sent,
-        excludedCount,
-        failed,
-      }),
-    });
-    return {
-      sent,
-      failed,
-      unassignedCount: unassignedTotal,
-      excludedCount,
-      adminNotified: true,
-    };
-  } catch (e) {
-    return {
-      sent,
-      failed,
-      unassignedCount: unassignedTotal,
-      excludedCount,
-      adminNotified: false,
-      adminError: reasonOf(e),
-    };
-  }
+  // 던지지 않는다 — 실패·DRY RUN 은 결과로만 돌아온다(보고는 관측용이라 개인 발송 결과를 뒤집지 않는다).
+  const mail = await sendAdminSummary({
+    input,
+    unassigned,
+    unassignedLinks,
+    sentCount: sent,
+    excludedCount,
+    failed,
+  });
+  const adminError = mail.dryRun ? ADMIN_MAIL_DRY_RUN : mail.error;
+  return {
+    sent,
+    failed,
+    unassignedCount: unassignedTotal,
+    excludedCount,
+    adminNotified: mail.sent,
+    ...(adminError ? { adminError } : {}),
+  };
 }

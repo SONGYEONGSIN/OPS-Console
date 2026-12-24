@@ -97,6 +97,7 @@ E2E 운영 메모:
 
 - **브랜드 통일**: 메일 제목/본문/첨부 헤더 모두 `[운영부 상황실]` (OPS-Console 노출 X)
 - **발신자**: 로그인한 운영자 본인 메일박스 (Azure AD UPN = operators.email). Azure AD App에 `Mail.Send` Application permission + admin consent 필요
+- **발신자 예외**: 자동화 보고 메일(실패 알림·일일 보고·배정 제안·경쟁률 관리자 요약·초안 알림)은 로그인과 무관하게 `reportSender()` 가 본인 메일함에서 본인에게 보낸다(`## 자동화 실행 보고 (메일)`)
 - **안전장치**: `MAIL_DRY_RUN=true` 시 실제 발송 안 함, 이력 테이블에 `status='dry_run'`만 적재
 - **첨부 형식**: 인수인계·백업요청은 **HTML 첨부**(`.html`, `text/html`) — 메일 클라이언트에서 바로 열린다. PDF는 사고/경위서·회의록·견적·리포트에서 사용
 - **PDF 시인성** (`src/lib/pdf/*-pdf.tsx`): Pretendard Regular + Bold 다중 weight, 모든 페이지 fixed header(서비스명·브랜드) + footer(자동발송·페이지 번호), 카테고리 배지(흰 글씨 + vermilion 배경), `minPresenceAhead`로 헤더 외로움 방지, 배경색 제거(메일 클라이언트 테마)
@@ -290,10 +291,10 @@ E2E 운영 메모:
 | `insights-collect` | 매일 08:00 (KST) | YouTube 인기 영상 수집 → 인사이트 페이지 | `insight_videos.collected_at` |
 | `receivables-mail-operator` | 평일 10:00 (KST) | 운영자별 미수채권 본인 메일 알림 | `receivables_operator_mail_sends` |
 | `receivables-deposit-match` | 매시간 | 미수 ↔ 입금내역 자동 매칭 (단건/N:1/N:M) + K/J열 PATCH + mismatch admin 알림 | `receivables_match_runs` (jsonb payload) |
-| `team-briefing` | 매주 금 10:00 — **회사 PC Windows 작업 스케줄러** (`scripts/team-briefing/publish-local.mjs`) | 주간 브리핑 **초안 생성까지만**(스티비풍 `/r/briefing/[token]`, claude -p 스토리+근속 기념일) + 본인 Teams 채팅으로 미리보기 알림. **그룹채팅 티저는 자동화 페이지 [발행] 확정 시에만 발송**. 서버 API: `/api/team-briefing/draft·stage` (CRON_SECRET), 발행은 admin server action. registry 잡(수동 실행)도 초안 생성 — **Vercel cron 스케줄은 제거 필수** | `team_briefings`(status draft/published) + `automation_runs` |
+| `team-briefing` | 매주 금 10:00 — **회사 PC Windows 작업 스케줄러** (`scripts/team-briefing/publish-local.mjs`) | 주간 브리핑 **초안 생성까지만**(스티비풍 `/r/briefing/[token]`, claude -p 스토리+근속 기념일) + 본인 메일로 미리보기 알림. **그룹채팅 티저는 자동화 페이지 [발행] 확정 시에만 발송**. 서버 API: `/api/team-briefing/draft·stage` (CRON_SECRET), 발행은 admin server action. registry 잡(수동 실행)도 초안 생성 — **Vercel cron 스케줄은 제거 필수** | `team_briefings`(status draft/published) + `automation_runs` |
 | `ratio-audit` | 수동 실행 — [지금 실행] 조건 창(대학구분·모집구분, 기간은 접수 마감 전 고정) → 회사 PC 폴러가 수행 (cron 미등록) | **TEST 서버** 경쟁률 세팅(스케줄·안내 문구·접수일정)을 대조해 오설정을 담당 운영자 Teams 개인 채팅으로 알립니다. 자동화 페이지 [실행]은 `ratio_audit_requests`에 pending만 적재하고, 회사 PC 폴러(`scripts/moa-ratio/poll-local.ps1`)가 5분 내 claim해 `audit.py`를 실행. 대상은 고른 조건 × 접수 마감 전(closing_services.write_end_at ≥ 지금) | `ratio_audit_requests` + `ratio_audit_runs` (kind=schedule) |
 | `ratio-page-check` | 수동 실행 — [지금 실행] 조건 창(대학구분·모집구분, 기간은 접수 마감 전 고정) → 같은 폴러가 수행 (cron 미등록) | **REAL 서버** 경쟁률 HTML 링크 상태(404 등)를 점검해 담당 운영자 개인 채팅으로 알립니다. 대상은 세팅 점검과 같은 조건 창으로 고른다(접수 마감 전) | `ratio_audit_requests` + `ratio_audit_runs` (kind=page) |
-| `automation-digest` | 매일 11:00 (cron-job.org) | 그날 전체 잡의 실행 결과 + **미실행 감지**를 본인 Teams 노트 채팅으로 보고 | `automation_runs` |
+| `automation-digest` | 매일 11:00 (cron-job.org) | 그날 전체 잡의 실행 결과 + **미실행 감지**를 본인 메일로 보고 | `automation_runs` |
 | `sms-sender-request-notify` | 5분마다 (cron-job.org) | Teams 목록 'SMS 발신번호 사전등록 신청'의 새 행 → 담당 매니저, '완료' 전환 → 신청자에게 메일([내부관리자]) + 제출 서류 폴더 새 파일·교체 → 담당 매니저 묶음 메일(본인 업로드 제외). 처음 실행은 적재만 | `sms_sender_request_notices` · `sms_sender_doc_upload_notices` |
 | `sms-status-refresh` | 수동 — 내부관리자 '현황 최신화' 버튼 또는 자동화 페이지, 회사 PC 폴러(`scripts/sms-status-refresh/poll-local.ps1`) | Moa(원서접수)·PIMS 모니터링 발신번호 목록 수집 → Teams 저장 → 현황 파일 06·07 갱신(검사 통과 시 If-Match 업로드). +PR-3a: 세종 메일 발번 리스트 첨부를 세종 등록 리스트 폴더에 자동 저장(단계 mail → moa → pims → workbook, env SMS_STATUS_MAILBOX_UPN·SMS_STATUS_SEJONG_CONTACT_FOLDER) +PR-3b: 숨김 시트(_학교·_서류·_번호)·01~03 보기·00. 요약을 사람 칸 보존하며 갱신, 손댄 칸은 _수정 기록 | `sms_status_refresh_requests` + `automation_runs` |
 | `manual-review-reminder` | 매일 10:00 호출 (cron-job.org) — **3월·8월 영업일만 발송**, 다른 날은 스킵 | `2. 매뉴얼 대장` 중 연간 일정 '진행 중' 업무의 매뉴얼을 담당자 본인 메일함→본인에게 반기 1회(8월=4~9월, 3월=10~3월) + 관리자 요약 반기 1회(담당자 미확인·파일 연결 안 됨). 실패분만 그 달 영업일마다 재시도. env `SHAREPOINT_MANUAL_LEDGER_ITEM_ID`·`MANUAL_EDIT_ADMIN_EMAILS`. 시트는 번호를 뗀 이름으로 찾는다(번호가 밀려 404 — 2026-11-10 실측) | `manual_review_reminders` |
@@ -309,9 +310,9 @@ E2E 운영 메모:
 
 `MAIL_DRY_RUN` / `MAIL_MATCH_DRY_RUN` = `true` 시 외부 호출 없이 이력만 적재. 운영 전환 시 false.
 
-## 자동화 실행 보고 (Teams)
+## 자동화 실행 보고 (메일)
 
-자동화 결과는 **두 경로**로 본인 Teams 노트 채팅(`48:notes`)에 온다. 발신자는 경쟁률 점검·팀 뉴스레터와 같은 계정(`TEAMS_AUTOMATION_SENDER` → `TEAMS_BRIEFING_SENDER` → 기본값).
+자동화 결과는 **두 경로**로 본인 메일함에 온다. 보내는 사람 = 받는 사람 = `reportSender()`(`TEAMS_AUTOMATION_SENDER` → `TEAMS_BRIEFING_SENDER` → 기본값 — env 이름의 `TEAMS_` 는 Teams 로 보내던 때 이름 그대로 뒀다)이고, 앱 권한 sendMail 로 보내며 **보낸편지함에는 남기지 않는다**(`report-send.ts` 의 `sendReportMail`). 꼴은 jinhak-inspect 요약 메일이고 틀은 `features/automations/report-mail/` 이다. 배정 제안(`assignments/proposal/report.ts` 의 `proposalBatchMail`)·경쟁률 관리자 요약(`features/ratio-audit/admin-mail.ts`)·브리핑 초안 알림(`jobs/team-briefing-draft-mail.ts`)도 같은 틀·같은 발송으로 본인에게 간다. 메일 고정 글은 렌더러 파일 맨 위 `*_COPY` 상수에 모았다.
 
 - **실패 즉시** — `recordAutomationRun`이 기록 직후 판정. **직전 실행도 실패면 다시 보내지 않는다**(`failure-notify.ts`) — 입금 매칭이 매시간이라 이 억제가 없으면 장애 하루에 24통이 온다. 지속 장애는 일일 보고가 매일 상기시킨다
 - **일일 보고** — `automation-digest` 잡이 11:00에 전체 잡을 훑는다. 실패 이벤트가 없는 **미실행**(cron 등록 누락·회사 PC 꺼짐)까지 잡는 게 목적
@@ -320,17 +321,17 @@ E2E 운영 메모:
 
 회사 PC 잡은 서버가 실행 결과를 알 길이 그 잡의 보고 endpoint뿐이라, 거기서도 `recordAutomationRun`을 호출해야 두 경로에 잡힌다(`/api/closing/run-log`가 그렇게 한다).
 
-`AUTOMATION_REPORT_DRY_RUN=true` 시 발송 없이 판정만.
+`AUTOMATION_REPORT_DRY_RUN=true` 시 발송 없이 판정만 — 실패 알림·일일 보고·배정 제안·경쟁률 관리자 요약·초안 알림 다섯 메일을 모두 막는다. **`MAIL_DRY_RUN` 은 이 다섯 메일을 막지 않는다** — 발송(`sendReportMail`)이 `AUTOMATION_REPORT_DRY_RUN` 하나만 보므로, 막으려면 이것을 켠다.
 
 경쟁률 점검은 **두 잡으로 나뉜다** — 세팅 점검(TEST, 스케줄·문구 대조 + claude 판정)과 페이지 점검(REAL, HTML 링크 상태). 같은 큐(`ratio_audit_requests.kind`)를 쓰고 폴러가 `RATIO_AUDIT_KIND`로 `audit.py` 동작을 고른다. 둘 다 Moa 로그인을 타므로 **동시 실행은 막는다**(pending/running 1건 정책, kind 무관). 필요 env: `RATIO_AUDIT_DRY_RUN`/`TEAMS_RATIO_AUDIT_SENDER`. 상세: `docs/superpowers/specs/2026-08-02-moa-ratio-setting-audit-design.md`
 
-**[지금 실행]은 바로 적재하지 않고 조건 창을 띄운다** — 대학구분(4년제 / 2년제=`2년제`·`전문대`)·모집구분(수시=정확히 `수시`, 정시=`정시`로 시작하는 값 전부)을 각각 하나 이상 골라야 실행되고, 기간은 접수 마감 전으로 고정이다. 조건은 요청 행(`ratio_audit_requests.filters`)에만 적고 폴러는 **요청 id 만** 넘긴다 — 대상은 서버(`/api/ratio-audit/targets?requestId=`)가 고른다(PS 5.1 이 한글 조건을 깨뜨리지 않게). Moa 목록 시작일 필터(올해 9월 1일)는 없앴다 — 1~2월에 12월 시작 정시를 빼던 결함. 대상이 0건이면 적재하지 않는다(Moa 인증 문자 없음). 관리자 메시지 머리와 실행 로그 끝에 `조건: … — 대상 N건` 이 붙는다. 두 잡의 `run()` 은 적재하지 않는다(조건 없는 요청 금지). 그 거절은 실패가 아니라 **스킵**(`skipped: true`)으로 기록한다 — 실패로 남기면 첫 실패 Teams 알림이 오발되고 그 뒤 진짜 실패 알림이 '직전도 실패'로 억제된다. 설계: `docs/superpowers/specs/2026-11-10-ratio-audit-run-filters-design.md`
+**[지금 실행]은 바로 적재하지 않고 조건 창을 띄운다** — 대학구분(4년제 / 2년제=`2년제`·`전문대`)·모집구분(수시=정확히 `수시`, 정시=`정시`로 시작하는 값 전부)을 각각 하나 이상 골라야 실행되고, 기간은 접수 마감 전으로 고정이다. 조건은 요청 행(`ratio_audit_requests.filters`)에만 적고 폴러는 **요청 id 만** 넘긴다 — 대상은 서버(`/api/ratio-audit/targets?requestId=`)가 고른다(PS 5.1 이 한글 조건을 깨뜨리지 않게). Moa 목록 시작일 필터(올해 9월 1일)는 없앴다 — 1~2월에 12월 시작 정시를 빼던 결함. 대상이 0건이면 적재하지 않는다(Moa 인증 문자 없음). 관리자 메시지 머리와 실행 로그 끝에 `조건: … — 대상 N건` 이 붙는다. 두 잡의 `run()` 은 적재하지 않는다(조건 없는 요청 금지). 그 거절은 실패가 아니라 **스킵**(`skipped: true`)으로 기록한다 — 실패로 남기면 첫 실패 알림이 오발되고 그 뒤 진짜 실패 알림이 '직전도 실패'로 억제된다. 설계: `docs/superpowers/specs/2026-11-10-ratio-audit-run-filters-design.md`
 
 **예외**(`ratio_audit_exceptions`): '설정은 다르지만 합의된 정상'을 발송에서 뺀다(연세대 서울 수시 1차 — 접수 마감 17시, 마감 후 18시 공개는 내부 수동 진행 합의). `(service_id, seq)` 단위이며 seq null이면 전 차수. 판정 결과(payload)에는 그대로 남기고 **발송에서만** 제외하고, 관리자 메시지에 '예외 N건 제외'로 드러낸다. 등록은 DB 직접(관리 화면 없음).
 
-메시지 하단에는 공통 안내(자동 발송 고지)를 인용 블록으로 붙인다. **Teams 채팅 본문의 이미지는 인라인 배치가 불가능하다** — `hostedContents`로 올리면 렌더는 되지만 width/height를 무시하고 블록으로 떨어진다(96/40/28px × 문장중간·인용블록·문단맨앞 전부 라이브 확인). 이미지가 꼭 필요하면 Teams 사용자 지정 이모지 등록이 별도 경로.
+담당자 1:1 Teams 메시지는 하단에 공통 안내(자동 발송 고지)를 인용 블록으로 붙인다. **Teams 채팅 본문의 이미지는 인라인 배치가 불가능하다** — `hostedContents`로 올리면 렌더는 되지만 width/height를 무시하고 블록으로 떨어진다(96/40/28px × 문장중간·인용블록·문단맨앞 전부 라이브 확인). 이미지가 꼭 필요하면 Teams 사용자 지정 이모지 등록이 별도 경로.
 
-발송(`features/ratio-audit/dispatch.ts`): 이상 건을 담당자별로 묶어 **1:1 채팅**(`ensureOneOnOneChat` — Graph `POST /chats`, 기존 채팅 있으면 그대로 재사용)으로 본인 담당분만 보낸다. 이름→메일은 `operators.name` 대조. 담당 미상·미매칭·발송 실패·링크오류·건너뜀은 관리자 채팅으로 취합 — 기본 `48:notes`(발신자 본인 노트 채팅, self 채팅은 Graph로 생성 불가), `TEAMS_RATIO_AUDIT_ADMIN_CHAT_ID`로 덮어쓸 수 있다.
+발송(`features/ratio-audit/dispatch.ts`): 이상 건을 담당자별로 묶어 **1:1 채팅**(`ensureOneOnOneChat` — Graph `POST /chats`, 기존 채팅 있으면 그대로 재사용)으로 본인 담당분만 보낸다. 이름→메일은 `operators.name` 대조. 담당 미상·미매칭·발송 실패·링크오류·건너뜀은 관리자 요약 메일(`admin-mail.ts`)로 취합해 본인에게 보낸다(자동화 보고와 같은 발송) — 관리자 채팅 id env 는 더 쓰지 않는다. 담당자 1:1 Teams 발신 계정(`TEAMS_RATIO_AUDIT_SENDER`)은 그대로다.
 
 GAS 미수채권 자동화는 4-PR 시리즈로 OPS-Console로 이전 완료 — 폐기 가이드: `docs/gas-receivables-decommission.md`.
 
