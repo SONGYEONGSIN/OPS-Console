@@ -1,7 +1,7 @@
 // 주간 브리핑 로컬 초안 생성기 — 회사 PC Windows 작업 스케줄러가 매주 금 10:00 실행.
 //
 // 흐름: GET /api/team-briefing/draft(서버 집계) → claude -p 스토리 생성
-//   → POST /api/team-briefing/stage(초안 저장 + 본인 Teams 알림).
+//   → POST /api/team-briefing/stage(초안 저장 + 본인 메일 알림).
 // 그룹채팅 티저는 여기서 나가지 않는다 — 사람이 미리보기로 확인한 뒤 자동화 페이지에서 발행한다.
 // claude 실패/파싱 실패 시 수치 요약 폴백으로 초안을 만든다 (초안 생성은 항상 성공).
 //
@@ -92,7 +92,7 @@ if (dry) {
   process.exit(0);
 }
 
-// 3) 초안 저장 + 본인 Teams 알림
+// 3) 초안 저장 + 본인 메일 알림
 const pubRes = await fetch(`${BASE}/api/team-briefing/stage`, {
   method: "POST",
   headers: { ...headers, "Content-Type": "application/json" },

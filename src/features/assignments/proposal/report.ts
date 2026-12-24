@@ -1,3 +1,7 @@
+import {
+  renderReportMail,
+  type ReportMail,
+} from "@/features/automations/report-mail/layout";
 import type { WorkloadGroup } from "../workload";
 
 /**
@@ -10,6 +14,24 @@ import type { WorkloadGroup } from "../workload";
  * **적용 전까지 사실이 아니다**(§5.4). 메시지가 '배정이 바뀌었다' 로 읽히면 관리자가
  * 원장을 확인하지 않으므로, 승인이 남았다고 문장에 적는다.
  */
+
+/** 배정 제안 메일의 고정 글 — 윤문은 여기만 고친다. */
+export const PROPOSAL_COPY = {
+  /** 작은 줄 「운영부 상황실 · {kind} · 날짜」 */
+  kind: "배정 제안",
+  subject: (year: number) => `배정 제안 ${year}학년도`,
+  title: (year: number) => `${year}학년도 배정 제안`,
+  counts: (proposals: number, universities: number) =>
+    `제안 ${proposals}건 · 변경 대학 ${universities}곳`,
+  // 이 문장이 없으면 메일만 보고 '배정이 바뀌었다' 로 읽는다(§5.4).
+  notApplied:
+    "아직 적용되지 않았습니다 — 제안 탭에서 승인해야 원장이 바뀝니다.",
+  action: "제안 탭에서 보기",
+  section: "제안 내용",
+  target: "대상",
+  wholeYear: (year: number) => `${year}학년도 전체`,
+  check: "검산",
+} as const;
 
 /** 그룹 구성 — 그룹 → 정렬된 주소 목록. `basis.groups` 와 같은 모양이다. */
 export type GroupMembership = Record<string, string[]>;
@@ -64,14 +86,6 @@ export function renewalReminder(input: {
   return `⚠ 연차 그룹이 ${input.previousYear}학년도 배치와 동일합니다 — 3월 갱신을 확인하세요.`;
 }
 
-/** 대학명은 사람이 적은 값이라 그대로 끼우면 Teams 렌더가 깨진다. */
-const esc = (s: string) =>
-  s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-
 function baseUrl(): string {
   return (
     process.env.NEXT_PUBLIC_APP_URL ??
@@ -96,24 +110,42 @@ export type ProposalBatchReport = {
   reminder?: string;
 };
 
-export function proposalBatchHtml(input: ProposalBatchReport): string {
-  const href = `${baseUrl()}/dashboard/assignments?tab=proposals`;
+/**
+ * 배정 제안 메일 — 글은 맨 글로 넘긴다(대학명 escape 는 메일 틀이 한다).
+ * 배치 id 는 싣지 않는다 — Teams 시절에도 안 보였고 사람이 쓸 데가 없다.
+ */
+export function proposalBatchMail(
+  input: ProposalBatchReport,
+  now: Date,
+): ReportMail {
+  const C = PROPOSAL_COPY;
+  const counts = C.counts(input.proposals, input.universities);
   const what =
     input.kind === "single" && input.target
-      ? `${esc(input.target.university_name)} · ${esc(input.target.work_kind)}`
-      : `${input.academicYear}학년도 전체`;
-
-  const lines = [
-    `<p><b>[운영부 상황실] 배정 제안 ${input.academicYear}학년도</b></p>`,
-    `<p>대상: ${what}<br/>` +
-      `제안 ${input.proposals}건 · 변경 대학 ${input.universities}곳<br/>` +
-      `검산: ${esc(input.summary)}</p>`,
-    // 이 문장이 없으면 메시지만 보고 '배정이 바뀌었다' 로 읽는다(§5.4).
-    `<p>아직 <b>적용되지 않았습니다</b> — 제안 탭에서 승인해야 원장이 바뀝니다.<br/>` +
-      `<a href="${href}">제안 탭에서 보기</a></p>`,
-  ];
-  if (input.reminder) {
-    lines.splice(2, 0, `<p>${esc(input.reminder)}</p>`);
-  }
-  return lines.join("\n");
+      ? `${input.target.university_name} · ${input.target.work_kind}`
+      : C.wholeYear(input.academicYear);
+  return renderReportMail(
+    {
+      subject: C.subject(input.academicYear),
+      preheader: `${counts} · ${input.summary}`,
+      kind: C.kind,
+      title: C.title(input.academicYear),
+      lines: [{ text: counts }],
+      notes: [...(input.reminder ? [input.reminder] : []), C.notApplied],
+      action: {
+        href: `${baseUrl()}/dashboard/assignments?tab=proposals`,
+        label: C.action,
+      },
+      sections: [
+        {
+          title: C.section,
+          rows: [
+            { label: C.target, values: [what] },
+            { label: C.check, values: [input.summary] },
+          ],
+        },
+      ],
+    },
+    now,
+  );
 }

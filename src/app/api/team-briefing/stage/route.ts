@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { stageBriefingDraft } from "@/features/automations/jobs/team-briefing";
 import type { BriefingPayload } from "@/features/automations/jobs/team-briefing-build";
+import { draftNoticeNote } from "@/features/automations/jobs/team-briefing-draft-mail";
 import { getJobEnabled } from "@/features/automations/queries";
 import { recordAutomationRun } from "@/features/automations/run-recorder";
 
@@ -62,7 +63,7 @@ export async function POST(request: NextRequest) {
     ok: r.ok,
     skipped: false,
     message: r.ok
-      ? `초안 #${r.nextIssueNo}호 생성 — 발행 대기${r.notified ? "" : " · 본인 Teams 알림 미설정"}`
+      ? `초안 #${r.nextIssueNo}호 생성 — 발행 대기${draftNoticeNote(r.notice)}`
       : r.message,
     durationMs: Date.now() - startedMs,
   });

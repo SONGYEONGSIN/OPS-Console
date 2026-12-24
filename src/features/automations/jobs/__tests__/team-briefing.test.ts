@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const {
   sendTeamsMock,
+  sendReportMailMock,
   adminFrom,
   listContractsMock,
   insertBriefingMock,
@@ -11,6 +12,15 @@ const {
   sendTeamsMock: vi.fn(
     async (_args: { operatorEmail: string; chatId: string; html: string }) => ({
       id: "m1",
+    }),
+  ),
+  /** 초안 알림 메일 — 이 mock 이 없으면 테스트가 실제 Graph 발송 경로를 탄다. */
+  sendReportMailMock: vi.fn(
+    async (_mail: {
+      subject: string;
+      html: string;
+    }): Promise<{ sent: boolean; dryRun?: true; error?: string }> => ({
+      sent: true,
     }),
   ),
   adminFrom: vi.fn(),
@@ -28,6 +38,9 @@ const {
 vi.mock("@/lib/microsoft/teams", () => ({
   sendTeamsChatMessage: sendTeamsMock,
 }));
+vi.mock("@/features/automations/report-send", () => ({
+  sendReportMail: sendReportMailMock,
+}));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ from: adminFrom }),
 }));
@@ -43,6 +56,7 @@ import {
 } from "../team-briefing";
 import { pickSasiGoal } from "../team-briefing-build";
 import type { BriefingPayload } from "../team-briefing-build";
+import { BRIEFING_DRAFT_COPY } from "../team-briefing-draft-mail";
 
 type ChainResult = { data: unknown[]; count: number; error: null };
 type Chain = {
@@ -225,28 +239,41 @@ describe("stageBriefingDraft", () => {
   });
 
   it("그룹채팅 티저를 보내지 않는다", async () => {
-    vi.stubEnv("TEAMS_BRIEFING_DRAFT_CHAT_ID", "");
     await stageBriefingDraft(samplePayload());
     expect(sendTeamsMock).not.toHaveBeenCalled();
   });
 
-  it("초안 알림 방이 설정되면 본인 채팅으로 미리보기 링크를 보낸다", async () => {
-    vi.stubEnv("TEAMS_BRIEFING_DRAFT_CHAT_ID", "19:me@thread.v2");
+  it("초안 알림은 본인 메일로 미리보기 링크를 보낸다 — 방 설정 없이 늘(D2)", async () => {
     const r = await stageBriefingDraft(samplePayload());
     expect(r.ok && r.notified).toBe(true);
-    expect(sendTeamsMock).toHaveBeenCalledTimes(1);
-    const arg = sendTeamsMock.mock.calls[0][0];
-    expect(arg.chatId).toBe("19:me@thread.v2");
-    expect(arg.html).toContain("/r/briefing/");
-    expect(arg.html).toContain("초안");
+    expect(sendReportMailMock).toHaveBeenCalledTimes(1);
+    const mail = sendReportMailMock.mock.calls[0][0];
+    expect(mail.subject).toBe(
+      `[운영부 상황실] ${BRIEFING_DRAFT_COPY.subject(1)}`,
+    );
+    expect(mail.html).toContain("/r/briefing/");
+    // 메일 단추가 가리키는 주소 = 저장한 초안의 링크
+    expect(mail.html).toContain(`href="${r.ok && r.url}"`);
+    expect(sendTeamsMock).not.toHaveBeenCalled();
   });
 
   it("알림 실패해도 초안은 유지 (notified:false)", async () => {
-    vi.stubEnv("TEAMS_BRIEFING_DRAFT_CHAT_ID", "19:me@thread.v2");
-    sendTeamsMock.mockRejectedValueOnce(new Error("graph 403"));
+    sendReportMailMock.mockResolvedValueOnce({
+      sent: false,
+      error: "graph 403",
+    });
     const r = await stageBriefingDraft(samplePayload());
     expect(r.ok).toBe(true);
     expect(r.ok && r.notified).toBe(false);
+    expect(r.ok && r.notice).toEqual({ sent: false, error: "graph 403" });
+    expect(insertBriefingMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("알림이 DRY RUN 이면 notified:false 로 그 사정을 돌려준다", async () => {
+    sendReportMailMock.mockResolvedValueOnce({ sent: false, dryRun: true });
+    const r = await stageBriefingDraft(samplePayload());
+    expect(r.ok && r.notified).toBe(false);
+    expect(r.ok && r.notice).toEqual({ sent: false, dryRun: true });
   });
 });
 
@@ -303,10 +330,10 @@ describe("runTeamBriefing (초안 생성)", () => {
     expect(r.details?.contractsOngoing).toBe(1);
     expect(insertBriefingMock).not.toHaveBeenCalled();
     expect(sendTeamsMock).not.toHaveBeenCalled();
+    expect(sendReportMailMock).not.toHaveBeenCalled();
   });
 
   it("정상 실행은 초안만 만들고 그룹채팅에 발송하지 않는다", async () => {
-    vi.stubEnv("TEAMS_BRIEFING_DRAFT_CHAT_ID", "");
     const r = await runTeamBriefing();
     expect(r.ok).toBe(true);
     expect(r.message).toContain("초안");
@@ -385,15 +412,19 @@ describe("runTeamBriefing (초안 생성)", () => {
     expect(r.details?.insightsNew).toBe(1);
   });
 
-  it("초안 알림 발신자 env 모두 미설정이면 기본값(ys1114)", async () => {
-    vi.stubEnv("TEAMS_BRIEFING_DRAFT_CHAT_ID", "19:me@thread.v2");
-    vi.stubEnv("TEAMS_BRIEFING_SENDER", "");
-    vi.stubEnv("TEAMS_NOTICE_SENDER", "");
+  it("초안 알림 메일을 못 보내면 실행 문구에 그 사정이 붙는다", async () => {
+    sendReportMailMock.mockResolvedValueOnce({
+      sent: false,
+      error: "graph 403",
+    });
     const r = await runTeamBriefing();
     expect(r.ok).toBe(true);
-    expect(sendTeamsMock.mock.calls[0][0].operatorEmail).toBe(
-      "ys1114@jinhakapply.com",
-    );
+    expect(r.message).toContain(`${BRIEFING_DRAFT_COPY.run.failed}: graph 403`);
+  });
+
+  it("초안 알림 메일을 보냈으면 실행 문구에 꼬리가 없다", async () => {
+    const r = await runTeamBriefing();
+    expect(r.message).toMatch(/발행 대기 \(마감임박 \d+건\)$/);
   });
 
   it("뉴스 후보와 수시 목표를 payload에 담는다", async () => {

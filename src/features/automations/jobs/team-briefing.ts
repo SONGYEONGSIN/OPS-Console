@@ -2,6 +2,10 @@ import "server-only";
 import { fetchPaymentDates } from "@/features/payment-dates/queries";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendTeamsChatMessage } from "@/lib/microsoft/teams";
+import {
+  sendReportMail,
+  type ReportSendResult,
+} from "@/features/automations/report-send";
 import { listContracts } from "@/features/contracts/queries";
 import { briefingUrl } from "@/features/team-briefings/url";
 import {
@@ -36,6 +40,7 @@ import {
   type ClosingItem,
   type NewsCandidate,
 } from "./team-briefing-build";
+import { briefingDraftMail, draftNoticeNote } from "./team-briefing-draft-mail";
 
 const UPCOMING_WINDOW_DAYS = 7;
 const AI_WINDOW_DAYS = 7;
@@ -453,7 +458,7 @@ export async function buildBriefingData(): Promise<
   };
 }
 
-/** 발신자 — 초안 알림·그룹 티저 공통. */
+/** 발신자 — 그룹 티저. 초안 알림은 자동화 보고 메일(`sendReportMail`)이라 쓰지 않는다. */
 function briefingSender(): string {
   return (
     process.env.TEAMS_BRIEFING_SENDER ||
@@ -477,13 +482,20 @@ async function nextIssueNo(
 
 /**
  * 초안 저장 — 사람이 내용을 확인할 수 있도록 발행 전 단계에 세워둔다.
- * 그룹채팅 티저는 보내지 않는다. 본인 Teams 채팅으로만 미리보기 링크를 알린다.
+ * 그룹채팅 티저는 보내지 않는다. 본인 메일로만 미리보기 링크를 알린다(방 설정 없이 늘).
  * 초안은 1건만 유지 — 새 초안이 이전 초안을 대체한다.
  */
 export async function stageBriefingDraft(
   payload: BriefingPayload,
 ): Promise<
-  | { ok: true; url: string; nextIssueNo: number; notified: boolean }
+  | {
+      ok: true;
+      url: string;
+      nextIssueNo: number;
+      notified: boolean;
+      /** 알림 메일 결과 — 못 보냈으면 그 사정(DRY RUN·사유)을 호출부가 실행 기록에 남긴다 */
+      notice: ReportSendResult;
+    }
   | { ok: false; message: string }
 > {
   const admin = createAdminClient();
@@ -509,21 +521,17 @@ export async function stageBriefingDraft(
     return { ok: false, message: `초안 저장 실패: ${insErr.message}` };
 
   const url = briefingUrl(shareToken);
-  const draftChatId = process.env.TEAMS_BRIEFING_DRAFT_CHAT_ID || "";
-  if (!draftChatId)
-    return { ok: true, url, nextIssueNo: issue.value, notified: false };
-
-  try {
-    await sendTeamsChatMessage({
-      operatorEmail: briefingSender(),
-      chatId: draftChatId,
-      html: `<p><b>[운영부 상황실]</b> 주간 브리핑 초안 #${issue.value}호가 준비됐습니다.</p><p><a href="${url}">미리보기 열기</a></p><p>확인 후 자동화 페이지에서 발행하세요.</p>`,
-    });
-  } catch {
-    // 알림 실패로 초안을 버리지 않는다. 호출부가 notified:false를 이력에 남긴다.
-    return { ok: true, url, nextIssueNo: issue.value, notified: false };
-  }
-  return { ok: true, url, nextIssueNo: issue.value, notified: true };
+  // 알림 실패로 초안을 버리지 않는다 — sendReportMail 은 던지지 않고, 호출부가 notice 를 이력에 남긴다.
+  const notice = await sendReportMail(
+    briefingDraftMail({ issueNo: issue.value, url }, new Date()),
+  );
+  return {
+    ok: true,
+    url,
+    nextIssueNo: issue.value,
+    notified: notice.sent,
+    notice,
+  };
 }
 
 /**
@@ -613,7 +621,7 @@ export async function runTeamBriefing(): Promise<AutomationRunResult> {
   if (!staged.ok) return { ok: false, message: staged.message };
   return {
     ok: true,
-    message: `초안 #${staged.nextIssueNo}호 생성 — 발행 대기 (마감임박 ${details.closing}건)${staged.notified ? "" : " · 본인 Teams 알림 미설정"}`,
+    message: `초안 #${staged.nextIssueNo}호 생성 — 발행 대기 (마감임박 ${details.closing}건)${draftNoticeNote(staged.notice)}`,
     details: { ...details, issueNo: staged.nextIssueNo },
   };
 }

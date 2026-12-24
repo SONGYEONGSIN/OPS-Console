@@ -61,6 +61,16 @@ describe("automation registry", () => {
     }
   });
 
+  it("보고 메일로 바뀐 두 잡의 설명은 Teams 채팅으로 간다고 하지 않는다", () => {
+    const digest = getJob("automation-digest")?.description;
+    const ratio = getJob("ratio-audit")?.description;
+    expect(digest).toContain("본인 메일로 보고");
+    expect(digest).not.toContain("Teams");
+    // 담당자 1:1 은 여전히 Teams 개인 채팅이다 — 관리자 몫만 메일로 옮겼다
+    expect(ratio).toContain("관리자 요약 메일");
+    expect(ratio).not.toContain("관리자 채팅");
+  });
+
   it("모든 잡은 고유 id를 가진다", () => {
     const ids = AUTOMATION_JOBS.map((j) => j.id);
     expect(new Set(ids).size).toBe(ids.length);

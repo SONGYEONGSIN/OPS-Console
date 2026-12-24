@@ -32,6 +32,7 @@ vi.mock("@/features/automations/run-recorder", () => ({
 
 import { GET } from "../draft/route";
 import { POST } from "../stage/route";
+import { BRIEFING_DRAFT_COPY } from "@/features/automations/jobs/team-briefing-draft-mail";
 
 function get(secret?: string) {
   return new Request("http://localhost/api/team-briefing/draft", {
@@ -119,6 +120,7 @@ describe("/api/team-briefing/stage", () => {
       url: "https://x/r/briefing/tok",
       nextIssueNo: 2,
       notified: true,
+      notice: { sent: true },
     });
   });
 
@@ -180,18 +182,46 @@ describe("/api/team-briefing/stage", () => {
     );
   });
 
-  it("본인 Teams 알림 미설정이면 이력 메시지에 남긴다", async () => {
+  it("알림 메일을 보냈으면 이력 메시지에 꼬리가 없다", async () => {
+    await POST(post({ secret: "s3cr3t", body: { payload: samplePayload } }));
+    expect(recordRunMock.mock.calls[0][1].message).toBe(
+      "초안 #2호 생성 — 발행 대기",
+    );
+  });
+
+  it("알림 메일이 실패하면 그 사유를 이력 메시지에 남긴다", async () => {
     stageMock.mockResolvedValue({
       ok: true,
       url: "https://x/r/briefing/tok",
       nextIssueNo: 2,
       notified: false,
+      notice: { sent: false, error: "graph 403" },
     });
     await POST(post({ secret: "s3cr3t", body: { payload: samplePayload } }));
     expect(recordRunMock).toHaveBeenCalledWith(
       "team-briefing",
       expect.objectContaining({
-        message: expect.stringContaining("알림 미설정"),
+        ok: true,
+        message: expect.stringContaining(
+          `${BRIEFING_DRAFT_COPY.run.failed}: graph 403`,
+        ),
+      }),
+    );
+  });
+
+  it("알림 메일이 DRY RUN 이면 이력 메시지에 그 사정을 남긴다", async () => {
+    stageMock.mockResolvedValue({
+      ok: true,
+      url: "https://x/r/briefing/tok",
+      nextIssueNo: 2,
+      notified: false,
+      notice: { sent: false, dryRun: true },
+    });
+    await POST(post({ secret: "s3cr3t", body: { payload: samplePayload } }));
+    expect(recordRunMock).toHaveBeenCalledWith(
+      "team-briefing",
+      expect.objectContaining({
+        message: expect.stringContaining(BRIEFING_DRAFT_COPY.run.dryRun),
       }),
     );
   });

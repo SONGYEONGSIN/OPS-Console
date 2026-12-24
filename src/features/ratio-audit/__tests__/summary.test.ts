@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
   summarizeRatioAudit,
-  buildAdminRatioAuditHtml,
   buildOperatorRatioAuditHtml,
   groupFindingsByOperator,
   SUMMARY_TOP_N,
@@ -10,18 +9,7 @@ import {
   buildOperatorPageCheckHtml,
 } from "../summary";
 
-/**
- * 관리자 취합 메시지는 '담당 미상' 표 + 링크오류 + 건너뜀을 싣는다.
- * 전체 표 렌더 검증은 여기(unassigned = 전체 findings)로 이어간다.
- */
-function buildRatioAuditHtml(input: RatioAuditIngest): string {
-  return buildAdminRatioAuditHtml({
-    input,
-    unassigned: input.findings,
-    sentCount: 0,
-    failed: [],
-  });
-}
+// 관리자 요약(옛 buildAdminRatioAuditHtml)의 단언은 메일로 옮기며 admin-mail.test.ts 로 갔다.
 import type { RatioAuditIngest, RatioFinding } from "../schemas";
 
 function finding(id: number, university: string, seq = 1): RatioFinding {
@@ -128,240 +116,6 @@ describe("summarizeRatioAudit", () => {
   });
 });
 
-describe("buildAdminRatioAuditHtml — 전체 표", () => {
-  it("이상 0건이면 이상 없음 문구", () => {
-    const html = buildRatioAuditHtml(base);
-    expect(html).toContain("이상 없음");
-    expect(html).not.toContain("<table");
-  });
-
-  it("헤더에 순회·이상·링크오류 건수를 담는다", () => {
-    const html = buildRatioAuditHtml({
-      ...base,
-      findings: [finding(1, "가대")],
-      linkErrors: [
-        {
-          serviceId: 3,
-          url: "https://x.test/a.html",
-          status: 404,
-          reason: "",
-          universityName: "",
-          serviceName: "",
-          operatorName: "",
-        },
-      ],
-    });
-    expect(html).toContain("순회 231");
-    expect(html).toContain("이상 1");
-    expect(html).toContain("링크오류 1");
-  });
-
-  it("이상 건은 대학·서비스·담당자·발견값을 표로 낸다", () => {
-    const html = buildRatioAuditHtml({
-      ...base,
-      findings: [finding(1, "성신여자대학교")],
-    });
-    expect(html).toContain("<table");
-    expect(html).toContain("성신여자대학교");
-    expect(html).toContain("홍길동");
-    expect(html).toContain("2025학년도");
-  });
-
-  it("같은 serviceId라도 차수(seq)가 다르면 표에서 구분된다 (홍익대 1172089 1차/2차 재현)", () => {
-    const html = buildRatioAuditHtml({
-      ...base,
-      findings: [
-        finding(1172089, "홍익대학교", 1),
-        finding(1172089, "홍익대학교", 2),
-      ],
-    });
-    expect(html).toContain("1차");
-    expect(html).toContain("2차");
-  });
-
-  it(`상위 ${SUMMARY_TOP_N}건만 표에 넣고 나머지는 '외 N건'으로 줄인다`, () => {
-    const many = Array.from({ length: SUMMARY_TOP_N + 3 }, (_, i) =>
-      finding(i + 1, `대학${i + 1}`),
-    );
-    const html = buildRatioAuditHtml({ ...base, findings: many });
-    expect(html).toContain(`대학${SUMMARY_TOP_N}`);
-    expect(html).not.toContain(`대학${SUMMARY_TOP_N + 1}`);
-    expect(html).toContain("외 3건");
-  });
-
-  it("HTML 특수문자를 이스케이프한다", () => {
-    const f = finding(1, "가대");
-    f.items[0].found = '<script>alert("x")</script>';
-    const html = buildRatioAuditHtml({ ...base, findings: [f] });
-    expect(html).not.toContain("<script>");
-    expect(html).toContain("&lt;script&gt;");
-  });
-
-  it("이상과 링크오류가 모두 0이면 '이상 없음'만 나오고 건너뜀은 없다", () => {
-    const html = buildRatioAuditHtml(base);
-    expect(html).toContain("이상 없음");
-    expect(html).not.toContain("건너뜀");
-  });
-
-  it("경쟁률 세팅은 스케줄 세팅 원문을 그대로 싣고, 어긋난 문구를 그 아래에 붙인다 (한국체육대 재현)", () => {
-    const f: RatioFinding = {
-      serviceId: 1000,
-      seq: 1,
-      universityName: "한국체육대학교",
-      serviceName: "수시",
-      operatorName: "김지나",
-      scheduleLines: [
-        "2026-09-08 오전 9:00:00 ~ 2026-09-10 오후 4:03:00 : 60분 반복",
-      ],
-      items: [
-        {
-          type: "schedule",
-          field: "pre_open",
-          found: "9월 9일(화) ~ 9월 11일(목)",
-          expect: "9월 8일 ~ 9월 10일",
-          quote: "",
-        },
-        {
-          type: "schedule",
-          field: "pre_open",
-          found: "9월 11일(목) 마감일에는 15시까지",
-          expect: "9월 10일 16시까지",
-          quote: "",
-        },
-        {
-          type: "schedule",
-          field: "top",
-          found: "9월 9일(화) ~ 9월 11일(목)",
-          expect: "9월 8일 ~ 9월 10일",
-          quote: "",
-        },
-        {
-          type: "schedule",
-          field: "top",
-          found: "9월 11일(목) 마감일에는 15시까지",
-          expect: "9월 10일 16시까지",
-          quote: "",
-        },
-      ],
-    };
-    const out = rendered(buildRatioAuditHtml({ ...base, findings: [f] }));
-    // 기준은 claude가 요약한 기대값이 아니라 Moa에 실제로 박혀 있는 스케줄 원문이다.
-    expect(
-      occurrences(
-        out,
-        "경쟁률 세팅: 2026-09-08 오전 9:00:00 ~ 2026-09-10 오후 4:03:00 : 60분 반복",
-      ),
-    ).toBe(1);
-    // 같은 문구의 여러 이상은 한 줄로 모은다.
-    expect(out).toContain(
-      "오픈전 내용(일정): 9월 9일(화) ~ 9월 11일(목) / 9월 11일(목) 마감일에는 15시까지",
-    );
-    expect(out).toContain(
-      "상단 내용(일정): 9월 9일(화) ~ 9월 11일(목) / 9월 11일(목) 마감일에는 15시까지",
-    );
-    // claude 기대값(expect)은 더 이상 메시지에 나오지 않는다.
-    expect(out).not.toContain("9월 8일 ~ 9월 10일");
-    expect(out).not.toContain("9월 10일 16시까지");
-  });
-
-  it("스케줄 라인이 여러 줄이면 상한까지만 싣고 나머지는 '외 N줄'로 줄인다", () => {
-    const lines = Array.from(
-      { length: SCHEDULE_LINES_MAX + 2 },
-      (_, i) => `2026-09-0${i + 1} 오전 9:00:00 : 60분 반복`,
-    );
-    const out = rendered(
-      buildRatioAuditHtml({
-        ...base,
-        findings: [{ ...finding(1, "가대"), scheduleLines: lines }],
-      }),
-    );
-    expect(out).toContain(lines[SCHEDULE_LINES_MAX - 1]);
-    expect(out).not.toContain(lines[SCHEDULE_LINES_MAX]);
-    expect(out).toContain("외 2줄");
-  });
-
-  it("연도 이상은 문구 줄에 연도 라벨을 붙인다", () => {
-    const out = rendered(
-      buildRatioAuditHtml({ ...base, findings: [finding(1, "가대")] }),
-    );
-    expect(out).toContain("상단 내용(연도): 2025학년도");
-  });
-
-  it("스케줄 미설정은 대조할 세팅이 없으므로 2단으로 쓰지 않는다", () => {
-    const f: RatioFinding = {
-      serviceId: 1046110,
-      seq: 1,
-      universityName: "대구가톨릭대학교",
-      serviceName: "수시모집",
-      operatorName: "이해영",
-      scheduleLines: [],
-      items: [
-        {
-          type: "missing_schedule",
-          field: "schedule",
-          found: "스케줄 세팅 없음",
-          expect: "경쟁률 스케줄 설정 필요",
-          quote: "",
-        },
-      ],
-    };
-    const out = rendered(buildRatioAuditHtml({ ...base, findings: [f] }));
-    expect(out).toContain(
-      "스케줄 미설정: 스케줄 세팅 없음 → 경쟁률 스케줄 설정 필요",
-    );
-    expect(out).not.toContain("경쟁률 세팅(스케줄 미설정)");
-  });
-
-  it("missing_schedule(스케줄 미설정) 이상은 한국어 라벨로 표에 나온다 (대구가톨릭대 1046110 재현)", () => {
-    const f: RatioFinding = {
-      serviceId: 1046110,
-      seq: 1,
-      universityName: "대구가톨릭대학교",
-      serviceName: "수시모집",
-      operatorName: "홍길동",
-      scheduleLines: [],
-      items: [
-        {
-          type: "missing_schedule",
-          field: "schedule",
-          found: "스케줄 세팅 없음",
-          expect: "경쟁률 스케줄 설정 필요",
-          quote: "",
-        },
-      ],
-    };
-    const html = buildRatioAuditHtml({ ...base, findings: [f] });
-    expect(html).toContain("스케줄 미설정");
-    expect(html).toContain("스케줄 세팅 없음");
-  });
-
-  it("이상과 링크오류는 0이지만 건너뜀이 있으면 '이상 없음'과 '건너뜀'이 둘 다 나온다", () => {
-    const html = buildRatioAuditHtml({
-      ...base,
-      skipped: [{ serviceId: 9, reason: "진입 실패" }],
-    });
-    expect(html).toContain("이상 없음");
-    expect(html).toContain("건너뜀 1건");
-  });
-
-  it("순회 0건이면 '이상 없음' 대신 점검 미실시 문구가 나온다", () => {
-    const html = buildRatioAuditHtml({ ...base, scannedCount: 0 });
-    expect(html).not.toContain("이상 없음");
-    expect(html).toContain("점검이 이뤄지지 않았습니다");
-  });
-
-  it("순회 0건 + 건너뜀이 있어도 '이상 없음'은 나오지 않고 건너뜀은 그대로 표시된다", () => {
-    const html = buildRatioAuditHtml({
-      ...base,
-      scannedCount: 0,
-      skipped: [{ serviceId: 9, reason: "진입 실패" }],
-    });
-    expect(html).not.toContain("이상 없음");
-    expect(html).toContain("점검이 이뤄지지 않았습니다");
-    expect(html).toContain("건너뜀 1건");
-  });
-});
-
 describe("groupFindingsByOperator", () => {
   it("담당자별로 묶고 등장 순서를 유지한다", () => {
     const a = { ...finding(1, "가대"), operatorName: "김지나" };
@@ -426,29 +180,147 @@ describe("buildOperatorRatioAuditHtml", () => {
     expect(html).not.toContain(`대학${SUMMARY_TOP_N + 1}`);
     expect(html).toContain("외 2건");
   });
-});
 
-describe("buildAdminRatioAuditHtml — 발송 결과", () => {
-  it("개인 발송 인원과 실패를 함께 싣는다", () => {
-    const html = buildAdminRatioAuditHtml({
-      input: { ...base, findings: [finding(1, "가대")] },
-      unassigned: [],
-      sentCount: 3,
-      failed: [{ operatorName: "김지나", reason: "graph 500" }],
+  // 아래는 옛 관리자 표 테스트를 담당자 메시지로 되살린 것 — 관리자 요약이 admin-mail.ts 로
+  // 갈라진 뒤 이 파일의 표 헬퍼(차수·세팅 원문·스케줄 미설정·이스케이프)를 쓰는 곳은 여기뿐이다.
+  it("같은 serviceId라도 차수(seq)가 다르면 표에서 구분된다 (홍익대 1172089 1차/2차 재현)", () => {
+    const html = buildOperatorRatioAuditHtml({
+      operatorName: "김지나",
+      findings: [
+        finding(1172089, "홍익대학교", 1),
+        finding(1172089, "홍익대학교", 2),
+      ],
     });
-    expect(html).toContain("3명");
-    expect(html).toContain("김지나");
-    expect(html).toContain("graph 500");
+    expect(html).toContain("1차");
+    expect(html).toContain("2차");
   });
 
-  it("담당 미상이 없으면 미상 표를 만들지 않는다", () => {
-    const html = buildAdminRatioAuditHtml({
-      input: { ...base, findings: [finding(1, "가대")] },
-      unassigned: [],
-      sentCount: 1,
-      failed: [],
+  it("HTML 특수문자를 이스케이프한다", () => {
+    const f = finding(1, "가대");
+    f.items[0].found = '<script>alert("x")</script>';
+    const html = buildOperatorRatioAuditHtml({
+      operatorName: "김지나",
+      findings: [f],
     });
-    expect(html).not.toContain("<table");
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
+  });
+
+  it("대학명·담당자 이름도 이스케이프한다", () => {
+    const html = buildOperatorRatioAuditHtml({
+      operatorName: "<i>김지나</i>",
+      findings: [finding(1, "<u>가대</u>")],
+    });
+    expect(html).not.toContain("<i>");
+    expect(html).not.toContain("<u>");
+    expect(html).toContain("&lt;i&gt;김지나&lt;/i&gt;");
+    expect(html).toContain("&lt;u&gt;가대&lt;/u&gt;");
+  });
+
+  it("경쟁률 세팅은 스케줄 세팅 원문을 그대로 싣고, 어긋난 문구를 그 아래에 붙인다 (한국체육대 재현)", () => {
+    const f: RatioFinding = {
+      serviceId: 1000,
+      seq: 1,
+      universityName: "한국체육대학교",
+      serviceName: "수시",
+      operatorName: "김지나",
+      scheduleLines: [
+        "2026-09-08 오전 9:00:00 ~ 2026-09-10 오후 4:03:00 : 60분 반복",
+      ],
+      items: [
+        {
+          type: "schedule",
+          field: "pre_open",
+          found: "9월 9일(화) ~ 9월 11일(목)",
+          expect: "9월 8일 ~ 9월 10일",
+          quote: "",
+        },
+        {
+          type: "schedule",
+          field: "pre_open",
+          found: "9월 11일(목) 마감일에는 15시까지",
+          expect: "9월 10일 16시까지",
+          quote: "",
+        },
+        {
+          type: "schedule",
+          field: "top",
+          found: "9월 9일(화) ~ 9월 11일(목)",
+          expect: "9월 8일 ~ 9월 10일",
+          quote: "",
+        },
+        {
+          type: "schedule",
+          field: "top",
+          found: "9월 11일(목) 마감일에는 15시까지",
+          expect: "9월 10일 16시까지",
+          quote: "",
+        },
+      ],
+    };
+    const out = rendered(
+      buildOperatorRatioAuditHtml({ operatorName: "김지나", findings: [f] }),
+    );
+    // 기준은 claude가 요약한 기대값이 아니라 Moa에 실제로 박혀 있는 스케줄 원문이다.
+    expect(
+      occurrences(
+        out,
+        "경쟁률 세팅: 2026-09-08 오전 9:00:00 ~ 2026-09-10 오후 4:03:00 : 60분 반복",
+      ),
+    ).toBe(1);
+    // 같은 문구의 여러 이상은 한 줄로 모은다.
+    expect(out).toContain(
+      "오픈전 내용(일정): 9월 9일(화) ~ 9월 11일(목) / 9월 11일(목) 마감일에는 15시까지",
+    );
+    expect(out).toContain(
+      "상단 내용(일정): 9월 9일(화) ~ 9월 11일(목) / 9월 11일(목) 마감일에는 15시까지",
+    );
+    // claude 기대값(expect)은 더 이상 메시지에 나오지 않는다.
+    expect(out).not.toContain("9월 8일 ~ 9월 10일");
+    expect(out).not.toContain("9월 10일 16시까지");
+  });
+
+  it("스케줄 라인이 여러 줄이면 상한까지만 싣고 나머지는 '외 N줄'로 줄인다", () => {
+    const lines = Array.from(
+      { length: SCHEDULE_LINES_MAX + 2 },
+      (_, i) => `2026-09-0${i + 1} 오전 9:00:00 : 60분 반복`,
+    );
+    const out = rendered(
+      buildOperatorRatioAuditHtml({
+        operatorName: "김지나",
+        findings: [{ ...finding(1, "가대"), scheduleLines: lines }],
+      }),
+    );
+    expect(out).toContain(lines[SCHEDULE_LINES_MAX - 1]);
+    expect(out).not.toContain(lines[SCHEDULE_LINES_MAX]);
+    expect(out).toContain("외 2줄");
+  });
+
+  it("스케줄 미설정은 대조할 세팅이 없으므로 2단으로 쓰지 않는다", () => {
+    const f: RatioFinding = {
+      serviceId: 1046110,
+      seq: 1,
+      universityName: "대구가톨릭대학교",
+      serviceName: "수시모집",
+      operatorName: "이해영",
+      scheduleLines: [],
+      items: [
+        {
+          type: "missing_schedule",
+          field: "schedule",
+          found: "스케줄 세팅 없음",
+          expect: "경쟁률 스케줄 설정 필요",
+          quote: "",
+        },
+      ],
+    };
+    const out = rendered(
+      buildOperatorRatioAuditHtml({ operatorName: "이해영", findings: [f] }),
+    );
+    expect(out).toContain(
+      "스케줄 미설정: 스케줄 세팅 없음 → 경쟁률 스케줄 설정 필요",
+    );
+    expect(out).not.toContain("경쟁률 세팅(스케줄 미설정)");
   });
 });
 
@@ -472,18 +344,6 @@ describe("공통 안내 문구(푸터)", () => {
     });
     expect(html).toContain("<blockquote>");
     expect(html).not.toContain("<img");
-  });
-
-  it("관리자 취합 메시지에도 같은 문구가 붙는다", () => {
-    const out = rendered(
-      buildAdminRatioAuditHtml({
-        input: { ...base, findings: [finding(1, "가대")] },
-        unassigned: [],
-        sentCount: 1,
-        failed: [],
-      }),
-    );
-    expect(out).toContain("자동으로 알려드려요");
   });
 });
 
@@ -542,199 +402,34 @@ describe("페이지 점검(링크 404) 메시지", () => {
     expect(out).toContain("업무에 참고해 주세요");
   });
 
-  it("관리자 취합 제목은 점검 종류를 따른다", () => {
-    const html = buildAdminRatioAuditHtml({
-      input: { ...base, kind: "page" },
-      unassigned: [],
-      sentCount: 0,
-      failed: [],
-    });
-    expect(html).toContain("페이지 점검");
-  });
-
-  it("담당 미상 링크오류는 관리자 표에 담당자와 함께 나온다", () => {
-    const html = buildAdminRatioAuditHtml({
-      input: { ...base, kind: "page" },
-      unassigned: [],
-      unassignedLinks: [linkError(9, "미상대학교", "")],
-      sentCount: 0,
-      failed: [],
-    });
-    expect(html).toContain("미상대학교");
-    expect(html).toContain("<th>담당</th>");
-  });
-});
-
-describe("buildAdminRatioAuditHtml — 판정 실패", () => {
-  const judgeSkips = (count: number, reason = "판정 실패: claude 응답 없음") =>
-    Array.from({ length: count }, (_, i) => ({
-      serviceId: 1000 + i,
-      reason,
-      stage: "judge" as const,
-    }));
-
-  // 2026-09-04: 116건 중 66건이 판정 실패였는데 '이상 없음'으로 적혔다.
-  const sept4: RatioAuditIngest = {
-    ...base,
-    scannedCount: 116,
-    skipped: judgeSkips(66),
-  };
-
-  it("판정 실패가 있으면 헤더 바로 다음에 '판정 못 함 N건'을 눈에 띄게 적는다", () => {
-    const html = buildRatioAuditHtml(sept4);
-    expect(html).toContain(
-      "<b>판정 못 함 66건 — 이 건들은 이상 여부를 모릅니다. 다시 실행해 주세요.</b>",
-    );
-    const header = html.indexOf("순회 116");
-    expect(header).toBeGreaterThanOrEqual(0);
-    expect(html.indexOf("판정 못 함 66건")).toBeGreaterThan(header);
-    expect(html.indexOf("판정 못 함 66건")).toBeLessThan(html.indexOf("개인 채팅 발송"));
-    expect(rendered(html)).toContain("판정 실패: claude 응답 없음");
-  });
-
-  it("이상 0건이어도 '이상 없음.'이 아니라 판정된 수 기준으로 적고, 건너뜀 줄은 없다", () => {
-    const out = rendered(buildRatioAuditHtml(sept4));
-    expect(out).toContain("판정된 50건 중 이상 없음");
-    expect(out).not.toContain("이상 없음.\n");
-    expect(out).not.toMatch(/(^|\n)이상 없음\./);
-    expect(out).not.toContain("건너뜀");
-  });
-
-  it("전량 판정 실패면 '판정된 0건 중'이 아니라 판정된 건이 없다고 적는다", () => {
-    const out = rendered(
-      buildRatioAuditHtml({ ...base, scannedCount: 3, skipped: judgeSkips(3) }),
-    );
-    expect(out).toContain("판정이 이뤄진 건이 없습니다.");
-    expect(out).not.toContain("판정된 0건 중");
-  });
-
-  it("수집 단계 건너뜀만 있으면 기존 문구 그대로다", () => {
-    const html = buildRatioAuditHtml({
-      ...base,
-      skipped: [{ serviceId: 9, reason: "진입 실패", stage: "collect" }],
-    });
-    expect(html).toContain("<p>이상 없음.</p>");
-    expect(html).toContain("건너뜀 1건");
-    expect(html).not.toContain("판정 못 함");
-  });
-
-  it("둘 다 있으면 건너뜀은 수집 건수만 센다", () => {
-    const html = buildRatioAuditHtml({
-      ...base,
-      scannedCount: 20,
-      skipped: [
-        ...judgeSkips(3),
-        { serviceId: 9, reason: "진입 실패", stage: "collect" },
-        { serviceId: 10, reason: "진입 실패", stage: "collect" },
+  it("대학명·주소·담당자 이름을 이스케이프한다", () => {
+    const html = buildOperatorPageCheckHtml({
+      operatorName: "<i>허승철</i>",
+      linkErrors: [
+        {
+          ...linkError(1, "<u>가천대학교</u>", "허승철"),
+          url: "https://addon.test/Ratio?a=1&b=<x>",
+        },
       ],
     });
-    expect(html).toContain("판정 못 함 3건");
-    expect(html).toContain("건너뜀 2건");
-    expect(html).not.toContain("건너뜀 5건");
-    expect(rendered(html)).toContain("판정된 17건 중 이상 없음");
+    expect(html).not.toContain("<i>");
+    expect(html).not.toContain("<u>");
+    expect(html).not.toContain("<x>");
+    expect(html).toContain("&lt;i&gt;허승철&lt;/i&gt;");
+    expect(html).toContain("&lt;u&gt;가천대학교&lt;/u&gt;");
+    expect(html).toContain("https://addon.test/Ratio?a=1&amp;b=&lt;x&gt;");
   });
 
-  it("stage 없는 옛 형태의 '판정 실패: …' 사유도 판정 실패로 본다", () => {
-    const html = buildRatioAuditHtml({
-      ...base,
-      scannedCount: 10,
-      skipped: [{ serviceId: 1, reason: "판정 실패: 타임아웃" }],
+  it(`상위 ${SUMMARY_TOP_N}건만 표에 넣고 나머지는 '외 N건'으로 줄인다`, () => {
+    const many = Array.from({ length: SUMMARY_TOP_N + 2 }, (_, i) =>
+      linkError(i + 1, `대학${i + 1}`, "허승철"),
+    );
+    const html = buildOperatorPageCheckHtml({
+      operatorName: "허승철",
+      linkErrors: many,
     });
-    expect(html).toContain("판정 못 함 1건");
-    expect(html).not.toContain("건너뜀");
-  });
-
-  it("묶음이 여럿이면 가장 큰 사유 하나와 '외 사유 N종'을 적는다", () => {
-    const html = buildRatioAuditHtml({
-      ...base,
-      scannedCount: 30,
-      skipped: [
-        ...judgeSkips(1, "판정 실패: 작은 사유"),
-        ...judgeSkips(5, "판정 실패: 큰 사유"),
-        ...judgeSkips(2, "판정 실패: 중간 사유"),
-      ],
-    });
-    expect(html).toContain("판정 실패: 큰 사유");
-    expect(html).not.toContain("작은 사유");
-    expect(html).not.toContain("중간 사유");
-    expect(html).toContain("외 사유 2종");
-  });
-
-  it("사유는 HTML 이스케이프한다", () => {
-    const html = buildRatioAuditHtml({
-      ...base,
-      scannedCount: 5,
-      skipped: judgeSkips(1, "판정 실패: <script>&</script>"),
-    });
-    expect(html).not.toContain("<script>");
-    expect(html).toContain("&lt;script&gt;&amp;&lt;/script&gt;");
-  });
-
-  it("이상이 있으면 noFinding 문구 없이 이상 표와 판정 못 함을 함께 낸다", () => {
-    const html = buildRatioAuditHtml({
-      ...base,
-      scannedCount: 10,
-      findings: [finding(1, "가대")],
-      skipped: judgeSkips(2),
-    });
-    expect(html).toContain("판정 못 함 2건");
-    expect(rendered(html)).not.toContain("이상 없음");
-  });
-
-  it("판정 실패가 없으면 판정 못 함 단락이 없다", () => {
-    const html = buildRatioAuditHtml(base);
-    expect(html).not.toContain("판정 못 함");
-    expect(html).toContain("<p>이상 없음.</p>");
-  });
-
-  it("페이지 점검(판정 없음)은 동작이 그대로다", () => {
-    const html = buildAdminRatioAuditHtml({
-      input: { ...base, kind: "page", scannedCount: 40 },
-      unassigned: [],
-      sentCount: 0,
-      failed: [],
-    });
-    expect(html).toContain("<p>이상 없음.</p>");
-    expect(html).not.toContain("판정");
-  });
-});
-
-describe("buildAdminRatioAuditHtml — 실행 조건 줄", () => {
-  const ID = "6f1c1f3e-2b7a-4c1e-9a55-3d2f0b8e4a11";
-  const LINE = "조건: 2년제 · 수시 · 접수 마감 전 — 대상 3건";
-
-  it("관리자 메시지 제목 바로 아래에 조건 한 줄", () => {
-    const html = buildAdminRatioAuditHtml({
-      input: { ...base, condition: { requestId: ID, line: LINE } },
-      unassigned: [],
-      sentCount: 0,
-      failed: [],
-    });
-    const head = html.indexOf("경쟁률 스케줄 점검 — 순회");
-    const cond = html.indexOf(`<p>${LINE}</p>`);
-    expect(head).toBeGreaterThanOrEqual(0);
-    expect(cond).toBeGreaterThan(head);
-    expect(cond).toBeLessThan(html.indexOf("개인 채팅 발송"));
-  });
-
-  it("조건 줄도 이스케이프", () => {
-    const html = buildAdminRatioAuditHtml({
-      input: { ...base, condition: { requestId: ID, line: "조건: <b>" } },
-      unassigned: [],
-      sentCount: 0,
-      failed: [],
-    });
-    expect(html).toContain("&lt;b&gt;");
-    expect(html).not.toContain("조건: <b>");
-  });
-
-  it("조건이 없으면 지금 모양 그대로", () => {
-    const html = buildAdminRatioAuditHtml({
-      input: base,
-      unassigned: [],
-      sentCount: 0,
-      failed: [],
-    });
-    expect(html).not.toContain("조건:");
+    expect(html).toContain(`대학${SUMMARY_TOP_N}`);
+    expect(html).not.toContain(`대학${SUMMARY_TOP_N + 1}`);
+    expect(html).toContain("외 2건");
   });
 });

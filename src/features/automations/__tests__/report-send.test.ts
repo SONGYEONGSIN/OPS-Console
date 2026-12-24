@@ -1,21 +1,18 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-const h = vi.hoisted(() => ({ sendTeamsChatMessage: vi.fn() }));
-
-vi.mock("@/lib/microsoft/teams", () => ({
-  sendTeamsChatMessage: h.sendTeamsChatMessage,
+const h = vi.hoisted(() => ({
+  sendGraphMail: vi.fn(),
 }));
 
-import {
-  reportSender,
-  reportChatId,
-  sendAutomationReport,
-} from "../report-send";
+vi.mock("@/lib/microsoft/sendmail", () => ({
+  sendGraphMail: h.sendGraphMail,
+}));
+
+import { reportSender, sendReportMail } from "../report-send";
 
 const ENV_KEYS = [
   "TEAMS_AUTOMATION_SENDER",
   "TEAMS_BRIEFING_SENDER",
-  "TEAMS_AUTOMATION_CHAT_ID",
   "AUTOMATION_REPORT_DRY_RUN",
 ] as const;
 
@@ -28,7 +25,6 @@ describe("report-send", () => {
       saved[k] = process.env[k];
       delete process.env[k];
     }
-    h.sendTeamsChatMessage.mockResolvedValue({ id: "msg-1" });
   });
 
   afterEach(() => {
@@ -46,33 +42,50 @@ describe("report-send", () => {
     expect(reportSender()).toBe("auto@x.com");
   });
 
-  it("기본 채팅은 발신자 본인 노트 채팅(48:notes)", () => {
-    expect(reportChatId()).toBe("48:notes");
-    process.env.TEAMS_AUTOMATION_CHAT_ID = "19:abc";
-    expect(reportChatId()).toBe("19:abc");
-  });
+  describe("sendReportMail — 본인 메일함에서 본인에게", () => {
+    const mail = { subject: "[운영부 상황실] 시험", html: "<p>본문</p>" };
 
-  it("발송하면 해석된 발신자·채팅으로 Teams에 보낸다", async () => {
-    const result = await sendAutomationReport("<p>본문</p>");
-    expect(result).toEqual({ sent: true });
-    expect(h.sendTeamsChatMessage).toHaveBeenCalledWith({
-      operatorEmail: "ys1114@jinhakapply.com",
-      chatId: "48:notes",
-      html: "<p>본문</p>",
+    beforeEach(() => {
+      h.sendGraphMail.mockResolvedValue({ ok: true, messageId: "m-1" });
     });
-  });
 
-  it("DRY RUN이면 실제로 보내지 않는다", async () => {
-    process.env.AUTOMATION_REPORT_DRY_RUN = "true";
-    const result = await sendAutomationReport("<p>본문</p>");
-    expect(result).toEqual({ sent: false, dryRun: true });
-    expect(h.sendTeamsChatMessage).not.toHaveBeenCalled();
-  });
+    it("보낸 사람 = 받는 사람 = reportSender(), 보낸편지함에 남기지 않는다", async () => {
+      process.env.TEAMS_AUTOMATION_SENDER = "auto@x.com";
+      const result = await sendReportMail(mail);
+      expect(result).toEqual({ sent: true });
+      expect(h.sendGraphMail).toHaveBeenCalledWith({
+        senderUserId: "auto@x.com",
+        toEmail: "auto@x.com",
+        subject: "[운영부 상황실] 시험",
+        html: "<p>본문</p>",
+        saveToSentItems: false,
+      });
+    });
 
-  it("발송 실패를 예외로 올리지 않는다 — 보고 때문에 잡이 죽으면 안 된다", async () => {
-    h.sendTeamsChatMessage.mockRejectedValue(new Error("Teams 위임 토큰 없음"));
-    const result = await sendAutomationReport("<p>본문</p>");
-    expect(result.sent).toBe(false);
-    expect(result.error).toContain("Teams 위임 토큰 없음");
+    it("DRY RUN이면 보내지 않는다", async () => {
+      process.env.AUTOMATION_REPORT_DRY_RUN = "true";
+      const result = await sendReportMail(mail);
+      expect(result).toEqual({ sent: false, dryRun: true });
+      expect(h.sendGraphMail).not.toHaveBeenCalled();
+    });
+
+    it("Graph 가 거절하면 그 사유를 돌려준다", async () => {
+      h.sendGraphMail.mockResolvedValue({
+        ok: false,
+        error: "unauthorized: Access denied",
+      });
+      const result = await sendReportMail(mail);
+      expect(result).toEqual({
+        sent: false,
+        error: "unauthorized: Access denied",
+      });
+    });
+
+    it("발송이 던져도 예외를 올리지 않는다 — 보고 때문에 잡이 죽으면 안 된다", async () => {
+      h.sendGraphMail.mockRejectedValue(new Error("network down"));
+      const result = await sendReportMail(mail);
+      expect(result.sent).toBe(false);
+      expect(result.error).toContain("network down");
+    });
   });
 });
