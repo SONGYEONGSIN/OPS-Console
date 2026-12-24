@@ -657,6 +657,23 @@ def _wait_cloudflare_clear(driver, timeout_sec: int = 45, poll_sec: int = 3) -> 
         time.sleep(poll_sec)
 
 
+# 로그인 페이지 열기에만 거는 페이지 로드 한도. 클라이언트 읽기 한도(120초)보다 짧아야 느린 로드가
+# TimeoutException 으로 끝나 재시도된다 — 기본 300초라 ReadTimeoutError 로 실행이 끝났다(2026-12-24).
+# 평소 로드는 1초 안팎(2026-12-24 실측 0.9초)이라 120초 아래 여유를 두고도 60초면 충분하다.
+LOGIN_PAGE_LOAD_TIMEOUT_SEC = 60
+
+
+def _login_timeout_reason(msg: str | None) -> tuple[str, str]:
+    """로그인 페이지 열기 실패의 (원인, 해석). 예외 첫 줄이 실행 기록·실패 알림에 그대로 올라간다.
+
+    페이지 로드 한도 초과는 chromedriver 메시지가 있고(첫 줄만 쓴다), WebDriverWait 초과는 비어 있다.
+    """
+    lines = (msg or "").strip().splitlines()
+    if lines:
+        return lines[0], "Moa 응답 지연 의심"
+    return "로그인 폼 대기 초과", "Cloudflare 차단/페이지 변경 의심 (artifact의 fail-login.html/png 확인)"
+
+
 def _open_login_page(driver, wait, attempts: int = 3) -> None:
     """로그인 페이지 진입 + (Cloudflare 챌린지 통과 대기) + 로그인 폼 등장 대기.
 
@@ -664,24 +681,33 @@ def _open_login_page(driver, wait, attempts: int = 3) -> None:
     모두 실패하면 실패 페이지를 덤프하고 명확한 RuntimeError를 올린다.
     (SMS 미발송 단계이므로 재시도가 2FA 흐름을 깨지 않음.)
     """
-    for i in range(attempts):
-        try:
-            driver.get(MOA_LOGIN_URL)
-            _wait_cloudflare_clear(driver)
-            wait.until(
-                EC.presence_of_element_located(
-                    (By.CSS_SELECTOR, SELECTORS["login_id"])
+    original_page_load = driver.timeouts.page_load  # 로그인 뒤 단계는 원래 한도로 돈다
+    driver.set_page_load_timeout(LOGIN_PAGE_LOAD_TIMEOUT_SEC)
+    try:
+        last_msg = None  # 마지막 TimeoutException 메시지 — 실패 원인을 가른다
+        for i in range(attempts):
+            try:
+                driver.get(MOA_LOGIN_URL)
+                _wait_cloudflare_clear(driver)
+                wait.until(
+                    EC.presence_of_element_located(
+                        (By.CSS_SELECTOR, SELECTORS["login_id"])
+                    )
                 )
-            )
-            return
-        except TimeoutException:
-            print(f"[WARN] 로그인 폼 미등장 (시도 {i + 1}/{attempts}) — 재시도")
-            time.sleep(3)
-    _dump_page(driver, "login")
-    raise RuntimeError(
-        f"로그인 폼(login_id={SELECTORS['login_id']}) {attempts}회 미등장 — "
-        "Cloudflare 차단/페이지 변경 의심 (artifact의 fail-login.html/png 확인)"
-    )
+                return
+            except TimeoutException as e:
+                last_msg = e.msg
+                cause, _ = _login_timeout_reason(last_msg)
+                print(f"[WARN] 로그인 페이지 열기 실패 (시도 {i + 1}/{attempts}): {cause} — 재시도")
+                time.sleep(3)
+        _dump_page(driver, "login")
+        cause, hint = _login_timeout_reason(last_msg)
+        raise RuntimeError(f"로그인 페이지 열기 {attempts}회 실패(마지막: {cause}) — {hint}")
+    finally:
+        try:
+            driver.set_page_load_timeout(original_page_load)
+        except Exception as exc:  # noqa: BLE001 — 되돌리기 실패가 원래 예외를 가리지 않게 삼킨다
+            print(f"[WARN] 페이지 로드 한도를 {original_page_load}초로 되돌리지 못했습니다: {exc}")
 
 
 def login_and_2fa(driver, wait, env) -> sms_inbox.SmsSource:
