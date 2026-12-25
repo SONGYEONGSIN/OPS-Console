@@ -47,6 +47,8 @@ export const DIGEST_COPY = {
   staleOverdue: "예정 주기를 넘도록 실행 없음",
   staleNever: "실행 기록 없음",
   okSection: (n: number) => `정상 ${n}개`,
+  /** 정상 칸의 한 줄 「▪ {잡}」 — 기호 ▪(U+25AA)는 사용자 지시(2026-12-25)라 윤문 대상이 아니다 */
+  okItem: (job: string) => `▪ ${job}`,
   /** 정상 줄에서 오늘 두 번 이상 돈 잡 */
   runCount: (job: string, n: number) => `${job}(${n})`,
 } as const;
@@ -258,12 +260,6 @@ function digestSections(
   const stale = pick(states, "stale");
   const ok = pick(states, "ok");
   const polled = pollers ? pollerSection(pollers) : null;
-  // 오늘 두 번 이상 돈 잡만 횟수를 단다 — 「A(2) · B」
-  const okNames = ok
-    .map((s) =>
-      s.runCount > 1 ? DIGEST_COPY.runCount(s.label, s.runCount) : s.label,
-    )
-    .join(" · ");
   return [
     {
       title: DIGEST_COPY.failed(failed.length),
@@ -282,7 +278,12 @@ function digestSections(
     ...(polled ? [polled] : []),
     {
       title: DIGEST_COPY.okSection(ok.length),
-      lines: okNames ? [okNames] : [],
+      // 잡 하나당 한 줄 「▪ A(2)」 「▪ B」 — 오늘 두 번 이상 돈 잡만 횟수를 단다
+      lines: ok.map((s) =>
+        DIGEST_COPY.okItem(
+          s.runCount > 1 ? DIGEST_COPY.runCount(s.label, s.runCount) : s.label,
+        ),
+      ),
     },
   ];
 }

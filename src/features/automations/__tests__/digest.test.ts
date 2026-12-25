@@ -318,6 +318,10 @@ describe("renderDigestMail", () => {
     expect(renderDigestMail(onlyStale, NOW, null).html).toContain(
       `>${DIGEST_COPY.stale(1)}</h1>`,
     );
+    // 정상이 0개면 정상 섹션은 머리째 없다 — ok.map 이 [] 라 틀(hasContent)이 거른다
+    expect(renderDigestMail(onlyFailed, NOW, null).html).not.toContain(
+      `<b>${DIGEST_COPY.okSection(0)}</b>`,
+    );
   });
 
   it("잡이 모두 정상이어도 폴러가 멈췄으면 큰 제목은 「폴러 n개 멈춤」 — 「이상 없음」이 아니다", () => {
@@ -417,10 +421,18 @@ describe("renderDigestMail", () => {
     );
   });
 
-  it("정상은 표 없이 한 줄 — 오늘 여러 번 돈 잡만 횟수를 단다", () => {
-    expect(mail().html).toContain(
-      `>${DIGEST_COPY.runCount("입금 매칭 자동화", 2)} · 인사이트 수집</p>`,
+  it("정상은 표 없이 잡 하나당 한 줄 「▪ 잡」 — 오늘 여러 번 돈 잡만 횟수를 단다", () => {
+    const { html } = mail();
+    expectInOrder(html, [
+      `<b>${DIGEST_COPY.okSection(2)}</b>`,
+      `>${DIGEST_COPY.okItem(DIGEST_COPY.runCount("입금 매칭 자동화", 2))}</p>`,
+      `>${DIGEST_COPY.okItem("인사이트 수집")}</p>`,
+    ]);
+    expect(html).not.toContain(
+      `${DIGEST_COPY.runCount("입금 매칭 자동화", 2)} · 인사이트 수집`,
     );
+    // 기호 ▪ 는 사용자가 고른 모양이라 글자 그대로 고정한다(파일 관례의 예외 — 문구가 아니라 결정) · 이름이 실리는지도 함께 본다
+    expect(DIGEST_COPY.okItem("인사이트 수집")).toBe("▪ 인사이트 수집");
   });
 
   it("건너뜀·꺼짐은 개수만 — 이름은 안 나오고, 조용한(idle) 잡도 안 보인다", () => {
