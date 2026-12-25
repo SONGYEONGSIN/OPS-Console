@@ -106,7 +106,7 @@ sendReportMail(mail: ReportMail): Promise<ReportSendResult>   // report-send.ts 
 | 1 | `실패 n건` | `{잡} │ {HH:mm}` / `{내용}` |
 | 2 | `미실행 n건` | `{잡} │ 마지막 {HH:mm ‖ —}` / `{내용}` |
 | 3 | `회사 PC 폴러` | 15px 한 줄 `n개 정상 · n개 멈춤 · 판정 불가 n개` + 멈춘 것만 `{폴러} │ 멈춤` / `{detail}` / `{hint}`. 폴러 조회 실패면 섹션 없음(지금과 같음) |
-| 4 | `정상 n개` | kv 없이 15px 한 줄 `A(2) · B`(runCount>1 일 때만 괄호) |
+| 4 | `정상 n개` | kv 없이 15px 줄, 잡 하나당 한 줄 `▪ A(2)` / `▪ B`(runCount>1 일 때만 괄호 · 2026-12-25 사용자 지시) |
 
 건너뜀·꺼짐은 지금처럼 건수 줄에 개수만. idle 은 지금처럼 안 보인다.
 
