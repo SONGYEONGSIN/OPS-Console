@@ -9,6 +9,7 @@ import { skippedStage } from "./skipped";
 /**
  * 점검 결과 집계 + 담당자 1:1 Teams 메시지 HTML 조립 (순수 함수).
  * 관리자 요약 메일은 `admin-mail.ts` 가 이 파일의 집계·라벨로 따로 그린다.
+ * 화면(`AutomationLogPanel`, "use client")도 `findingItemLabel` 로 import 한다 — server-only 아님 (서버 전용 모듈을 값으로 import 하지 않는다).
  *
  * 이상 건이 수십 개일 수 있어 메시지에는 상위 N건만 넣고 나머지는 건수로 줄인다.
  * 전체 상세는 ratio_audit_runs.payload 에 남는다.
@@ -27,6 +28,23 @@ export const TYPE_LABEL: Record<string, string> = {
   schedule: "일정",
   missing_schedule: "스케줄 미설정",
 };
+
+/**
+ * 실행 기록에서 지적 한 줄 앞에 붙는 이름표 — 어느 칸의 지적인지.
+ *
+ * 같은 문장이 오픈전·상단 두 칸에 다 있으면 지적이 칸마다 하나씩 생긴다. 이름표가
+ * 없으면 똑같은 줄 두 개로 보여 중복으로 읽혔다(2026-12-26 실행 17건 중 9건).
+ * 이름은 Teams 메시지와 같다 — 칸과 대조하지 않는 단독 지적(스케줄 미설정)은
+ * 종류 이름(`scheduleItemLabel`), 그 밖은 칸 이름(`fieldLabel`).
+ */
+export function findingItemLabel(item: {
+  field: string;
+  type: string;
+}): string {
+  return item.field === "schedule"
+    ? (TYPE_LABEL[item.type] ?? item.type)
+    : (FIELD_LABEL[item.field] ?? item.field);
+}
 
 export function summarizeRatioAudit(input: RatioAuditIngest): {
   scannedCount: number;
