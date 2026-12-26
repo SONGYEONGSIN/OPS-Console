@@ -678,6 +678,72 @@ describe("RatioAuditList", () => {
     render(<AutomationLogPanel label="세팅 점검" loading={false} error={null} runs={[]} log={scheduleLog as never} />);
     expect(screen.getByText(/상세 열기 실패/)).toBeInTheDocument();
   });
+
+  /**
+   * 지적 한 줄마다 어느 칸의 지적인지 이름표를 붙인다 — 같은 문장이 오픈전·상단 두 칸에
+   * 다 있으면 이름표 없이는 똑같은 줄 두 개로 보여 중복 버그로 읽혔다(2026-12-26 실행
+   * 17건 중 9건). 이름은 Teams 메시지와 같다.
+   */
+  const withItems = (
+    items: { type: string; field: string; found: string; expect: string }[],
+  ) => ({
+    ...scheduleLog,
+    entries: [
+      {
+        ...scheduleLog.entries[0],
+        findings: [{ ...scheduleLog.entries[0].findings[0], items }],
+      },
+    ],
+  });
+
+  it("지적 줄마다 어느 칸인지 이름표를 붙인다 — 같은 문장이 두 칸에 있어도 두 줄이 갈린다", () => {
+    const found = "최종 경쟁률 발표 19시";
+    const log = withItems([
+      { type: "schedule", field: "pre_open", found, expect: "최종 경쟁률 발표 18시" },
+      { type: "schedule", field: "top", found, expect: "최종 경쟁률 발표 18시" },
+    ]);
+    render(<AutomationLogPanel label="세팅 점검" loading={false} error={null} runs={[]} log={log as never} />);
+    const founds = screen.getAllByText(found);
+    expect(founds.map((s) => s.parentElement?.textContent)).toEqual([
+      "오픈전 내용: 최종 경쟁률 발표 19시 → 최종 경쟁률 발표 18시",
+      "상단 내용: 최종 경쟁률 발표 19시 → 최종 경쟁률 발표 18시",
+    ]);
+    // 모양 — 틀린 값은 그대로 vermilion, 이름표는 새 색 없이 줄의 text-muted 를 쓴다.
+    founds.forEach((s) => expect(s).toHaveClass("text-vermilion"));
+    expect(screen.getByText(/^오픈전 내용:/)).toHaveClass("text-muted");
+  });
+
+  it("스케줄 미설정은 칸 이름 대신 종류 이름을 붙인다 — Teams 메시지와 같다", () => {
+    const log = withItems([
+      { type: "missing_schedule", field: "schedule", found: "스케줄 세팅 없음", expect: "경쟁률 스케줄 설정 필요" },
+    ]);
+    render(<AutomationLogPanel label="세팅 점검" loading={false} error={null} runs={[]} log={log as never} />);
+    expect(screen.getByText("스케줄 세팅 없음").parentElement?.textContent).toBe(
+      "스케줄 미설정: 스케줄 세팅 없음 → 경쟁률 스케줄 설정 필요",
+    );
+  });
+
+  // 판정 기준은 종류가 아니라 칸이다 — ingest 는 스케줄 칸에 연도·일정 지적도 받는다.
+  // 종류로 가르면 이런 행에서 Teams(`연도`)와 실행 기록(`스케줄`)이 갈린다.
+  it("스케줄 칸의 지적은 종류가 연도여도 종류 이름을 붙인다 — Teams 메시지와 같다", () => {
+    const log = withItems([
+      { type: "year", field: "schedule", found: "2025학년도 스케줄", expect: "2026학년도 스케줄" },
+    ]);
+    render(<AutomationLogPanel label="세팅 점검" loading={false} error={null} runs={[]} log={log as never} />);
+    expect(screen.getByText("2025학년도 스케줄").parentElement?.textContent).toBe(
+      "연도: 2025학년도 스케줄 → 2026학년도 스케줄",
+    );
+  });
+
+  it("표에 없는 칸은 그 값 그대로 이름표가 된다 — Teams 메시지와 같다", () => {
+    const log = withItems([
+      { type: "year", field: "bottom", found: "2025학년도", expect: "2026학년도" },
+    ]);
+    render(<AutomationLogPanel label="세팅 점검" loading={false} error={null} runs={[]} log={log as never} />);
+    expect(screen.getByText("2025학년도").parentElement?.textContent).toBe(
+      "bottom: 2025학년도 → 2026학년도",
+    );
+  });
 });
 
 /**

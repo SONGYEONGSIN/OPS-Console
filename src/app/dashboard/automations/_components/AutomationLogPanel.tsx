@@ -29,6 +29,7 @@ import {
   groupSkipped,
   skippedGroupText,
 } from "@/features/ratio-audit/skipped";
+import { findingItemLabel } from "@/features/ratio-audit/summary";
 import { applyMismatchAsMatch } from "@/features/receivables-match/apply-mismatch-action";
 
 /**
@@ -494,6 +495,7 @@ function RatioAuditList({ entries }: { entries: RatioAuditEntry[] }) {
                   <ul className="mt-0.5 space-y-0.5 pl-3">
                     {f.items.map((it, j) => (
                       <li key={j} className="text-muted">
+                        {`${findingItemLabel(it)}: `}
                         <span className="text-vermilion">{it.found}</span>
                         {" → "}
                         <span className="text-ink">{it.expect}</span>
