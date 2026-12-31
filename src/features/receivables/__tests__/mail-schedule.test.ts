@@ -5,6 +5,7 @@ import {
   canSendOn,
 } from "../mail-schedule";
 import type { Holiday } from "@/lib/holidays/google-ical";
+import { parseIcs } from "@/lib/holidays/google-ical";
 
 describe("TARGET_DAYS (원본 GAS 그대로)", () => {
   it("운영자 — 35·45 누락", () => {
@@ -49,5 +50,54 @@ describe("canSendOn (주말·공휴일 차단)", () => {
   it("KST 경계 — UTC로는 다른 날이어도 KST 기준 평일이면 true", () => {
     // 2026-06-02 15:00Z = 2026-06-03(수) 00:00 KST
     expect(canSendOn(new Date("2026-06-02T15:00:00Z"), holidays)).toBe(true);
+  });
+});
+
+describe("canSendOn × parseIcs — 실제 Google feed (2026-12-31 수신, CRLF)", () => {
+  // DESCRIPTION 의 `\\n` 은 iCal 이스케이프(백슬래시+n)다 — 줄바꿈이 아니다.
+  const OBSERVANCE =
+    "DESCRIPTION:기념일\\n기념일을 숨기려면 Google Calendar 설정 > 대한민국의 휴일 캘린더로 이동하세요.";
+  const FEED = [
+    "BEGIN:VCALENDAR",
+    "BEGIN:VEVENT",
+    "DTSTART;VALUE=DATE:20261224",
+    "DTEND;VALUE=DATE:20261225",
+    "DTSTAMP:20261231T072946Z",
+    "UID:20261224_1csv83v0c999du06aha7lnb8gs@google.com",
+    "CLASS:PUBLIC",
+    "CREATED:20240522T193425Z",
+    OBSERVANCE,
+    "LAST-MODIFIED:20240522T193425Z",
+    "SEQUENCE:0",
+    "STATUS:CONFIRMED",
+    "SUMMARY:크리스마스 이브",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "DTSTART;VALUE=DATE:20261231",
+    "DTEND;VALUE=DATE:20270101",
+    "DTSTAMP:20261231T072946Z",
+    "UID:20261231_1csv83v0c999du06aha7lnb8gs@google.com",
+    "CLASS:PUBLIC",
+    "CREATED:20240522T193425Z",
+    OBSERVANCE,
+    "LAST-MODIFIED:20240522T193425Z",
+    "SEQUENCE:0",
+    "STATUS:CONFIRMED",
+    "SUMMARY:섣달 그믐날",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+
+  it("2026-12-31(목) 섣달 그믐날은 보낼 수 있다 → true", () => {
+    // 07:30Z = 16:30 KST
+    expect(canSendOn(new Date("2026-12-31T07:30:00Z"), parseIcs(FEED))).toBe(
+      true,
+    );
+  });
+  it("2026-12-24(목) 크리스마스 이브(기념일)는 그대로 막는다 → false", () => {
+    // 01:00Z = 10:00 KST
+    expect(canSendOn(new Date("2026-12-24T01:00:00Z"), parseIcs(FEED))).toBe(
+      false,
+    );
   });
 });
